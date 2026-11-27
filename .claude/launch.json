@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "menagere-pro",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["menagere-pro/tools/serve.js", "5173"],
+      "port": 5173
+    },
+    {
+      "name": "pilotage",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["pilotage/server.js"],
+      "port": 5180
+    },
+    {
+      "name": "push",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["menagere-pro/tools/push-server.js"],
+      "port": 5190
+    }
+  ]
+}

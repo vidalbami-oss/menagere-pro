@@ -1,0 +1,35 @@
+﻿5:23385 | Ménagère / states-shops / Boutiques / États · FR
+5:23461 | Ménagère / shops-empty / Boutiques / Vide · FR
+5:23541 | Ménagère / shops-loading / Boutiques / Chargement · FR
+5:23620 | Ménagère / shops-offline / Boutiques / Hors connexion · FR
+5:23700 | Ménagère / shops-error / Boutiques / Erreur · FR
+5:23782 | Ménagère / states-catalog / Catalogue / États · FR
+5:23858 | Ménagère / catalog-empty / Catalogue / Vide · FR
+5:23938 | Ménagère / catalog-loading / Catalogue / Chargement · FR
+5:24017 | Ménagère / catalog-offline / Catalogue / Hors connexion · FR
+5:24097 | Ménagère / catalog-error / Catalogue / Erreur · FR
+5:24179 | Ménagère / states-cart / Panier / États · FR
+5:24255 | Ménagère / cart-empty / Panier / Vide · FR
+5:24335 | Ménagère / cart-loading / Panier / Chargement · FR
+5:24414 | Ménagère / cart-offline / Panier / Hors connexion · FR
+5:24494 | Ménagère / cart-error / Panier / Erreur · FR
+5:24576 | Ménagère / states-estimate / Panier estimé / États · FR
+5:24652 | Ménagère / estimate-empty / Panier estimé / Vide · FR
+5:24732 | Ménagère / estimate-loading / Panier estimé / Chargement · FR
+5:24811 | Ménagère / estimate-offline / Panier estimé / Hors connexion · FR
+5:24891 | Ménagère / estimate-error / Panier estimé / Erreur · FR
+5:24973 | Ménagère / states-orders / Commandes / États · FR
+5:25049 | Ménagère / orders-empty / Commandes / Vide · FR
+5:25129 | Ménagère / orders-loading / Commandes / Chargement · FR
+5:25208 | Ménagère / orders-offline / Commandes / Hors connexion · FR
+5:25288 | Ménagère / orders-error / Commandes / Erreur · FR
+5:25370 | Ménagère / states-favorites / Favoris / États · FR
+5:25446 | Ménagère / favorites-empty / Favoris / Vide · FR
+5:25526 | Ménagère / favorites-loading / Favoris / Chargement · FR
+5:25605 | Ménagère / favorites-offline / Favoris / Hors connexion · FR
+5:25685 | Ménagère / favorites-error / Favoris / Erreur · FR
+5:25767 | Ménagère / states-addresses / Adresses / États · FR
+5:25843 | Ménagère / addresses-empty / Adresses / Vide · FR
+5:25923 | Ménagère / addresses-loading / Adresses / Chargement · FR
+5:26002 | Ménagère / addresses-offline / Adresses / Hors connexion · FR
+5:26082 | Ménagère / addresses-error / Adresses / Erreur · FR

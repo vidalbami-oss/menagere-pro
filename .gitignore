@@ -1,0 +1,34 @@
+# Secrets et données locales (ne jamais publier)
+.env
+.env.*
+!.env.example
+pilotage/data/
+pilotage/backend/data/
+menagere-pro/tools/.push/
+*.keystore
+*.jks
+.claude/settings.local.json
+
+# Dépendances et builds
+node_modules/
+menagere-pro-android/www/
+menagere-pro-android/android/app/build/
+menagere-pro-android/android/build/
+menagere-pro-android/android/.gradle/
+menagere-pro-android/android/local.properties
+**/.gradle/
+*.apk
+*.aab
+
+# Archives et copies générées
+*.zip
+Menagere-Pro-v1/
+Pilotage-interne/
+
+# Fichiers trop lourds pour GitHub (> 100 Mo)
+*.fig
+
+# Système
+Thumbs.db
+Desktop.ini
+.DS_Store

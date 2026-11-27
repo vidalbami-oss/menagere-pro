@@ -1,0 +1,25 @@
+﻿5:7090 | Ménagère / rating / Ton avis compte · FR
+5:7135 | Ménagère / reviewdone / Merci pour ton avis · FR
+5:7174 | Ménagère / failed / Livraison ratée · FR
+5:7217 | Ménagère / reschedule / Un nouveau passage · FR
+5:7261 | Ménagère / rescheduled / C’est reprogrammé · FR
+5:7302 | Ménagère / reorder / On refait ton panier ? · FR
+5:7505 | Ménagère / orders / Tes commandes · FR
+5:7555 | Ménagère / receipt / Ton reçu · FR
+5:7603 | Ménagère / problem / Un souci avec ton panier ? · FR
+5:7656 | Ménagère / claim / Ta réclamation · FR
+5:7700 | Ménagère / account / Ton compte · FR
+5:7758 | Ménagère / favorites / Tes favoris · FR
+5:7803 | Ménagère / addresses / Tes adresses · FR
+5:7847 | Ménagère / addaddress / Nouvelle adresse · FR
+5:7903 | Ménagère / editaddress / Modifier ton adresse · FR
+5:7957 | Ménagère / money / Tes moyens de paiement · FR
+5:8006 | Ménagère / help / On est là pour toi · FR
+5:8049 | Ménagère / logout / Tu veux te déconnecter ? · FR
+5:33669 | Ménagère / tracking-replacement / Ta commande arrive • 7 300 F · FR
+5:33736 | Ménagère / delivered-replacement / Bien reçu, Awa ? • 7 300 F · FR
+5:33795 | Ménagère / receipt-replacement / Ton reçu • 7 300 F · FR
+5:33854 | Ménagère / tracking-removed / Ta commande arrive • 5 500 F · FR
+5:33921 | Ménagère / delivered-removed / Bien reçu, Awa ? • 5 500 F · FR
+5:33980 | Ménagère / receipt-removed / Ton reçu • 5 500 F · FR
+5:77058 | Ménagère / product-rice / Riz local • Sac de 5 kg · FR

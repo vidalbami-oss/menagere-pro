@@ -1,0 +1,15 @@
+Photos de la page de bienvenue « Vos univers »
+
+Déposer ici une photo par univers, avec exactement ces noms :
+  menagere.jpg     femme faisant ses courses avec un panier et son téléphone
+  boutique.jpg     boutiquière ou boutiquier devant ses étagères de produits
+  grossiste.jpg    cartons et marchandises en gros dans un entrepôt
+  preparateur.jpg  personne préparant et conditionnant une commande
+  livreur.jpg      livreur avec sac ou coffre de livraison et moto
+
+Format conseillé : JPG paysage, environ 1600 × 1000 px, moins de 300 Ko.
+Le sujet doit être au centre ou en haut : le bas de la photo est assombri
+pour que le texte blanc reste lisible.
+
+Tant qu'un fichier manque, la page affiche un visuel de la bibliothèque
+(assets/img/visuels). Aucun code à modifier : il suffit de déposer le fichier.

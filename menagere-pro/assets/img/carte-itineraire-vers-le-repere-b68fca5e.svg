@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="292" height="112" viewBox="0 0 292 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Carte / Itin&#195;&#169;raire vers le rep&#195;&#168;re" clip-path="url(#clip0_0_29)">
+<path id="Vector" d="M280 0H12C5.37258 0 0 5.37258 0 12V100C0 106.627 5.37258 112 12 112H280C286.627 112 292 106.627 292 100V12C292 5.37258 286.627 0 280 0Z" fill="#E6F2EB"/>
+<g id="Vector_2">
+<path d="M0 30H292ZM0 80H292ZM60 0V112ZM220 0V112Z" fill="black"/>
+<path d="M0 30H292M0 80H292M60 0V112M220 0V112" stroke-width="12" stroke="white"/>
+</g>
+<path id="Vector_3" d="M60 80H62.8333M145 45V47.625M66.6111 80H72.2778M76.0556 80H81.7222M85.5 80H91.1667M94.9444 80H100.611M104.389 80H110.056M113.833 80H119.5M123.278 80H128.944M132.722 80H138.389M142.167 80H145V77.375M145 73.875V68.625M145 65.125V59.875M145 56.375V51.125" stroke-width="4" stroke="#2E8558"/>
+<path id="Vector_4" d="M145 20C133 20 125 29 125 40C125 55 145 73 145 73C145 73 165 55 165 40C165 29 157 20 145 20Z" fill="#2E8558"/>
+<path id="Vector_5" d="M145 47C148.866 47 152 43.866 152 40C152 36.134 148.866 33 145 33C141.134 33 138 36.134 138 40C138 43.866 141.134 47 145 47Z" fill="white"/>
+</g>
+<defs>
+<clipPath id="clip0_0_29">
+<rect width="292" height="112" fill="white"/>
+</clipPath>
+</defs>
+</svg>

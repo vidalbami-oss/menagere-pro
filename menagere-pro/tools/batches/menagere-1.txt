@@ -1,0 +1,28 @@
+﻿5:184 | Ménagère / welcome / Le marché, chez toi. · FR
+5:244 | Ménagère / sms / Vérifie ton téléphone · FR
+5:274 | Ménagère / name / Comment tu t’appelles ? · FR
+5:303 | Ménagère / district / Ton quartier · FR
+5:339 | Ménagère / coming / On arrive bientôt · FR
+5:369 | Ménagère / notifydone / Tu seras prévenue · FR
+5:396 | Ménagère / address / Où te retrouver ? · FR
+5:510 | Ménagère / shops / Tes boutiques · FR
+5:573 | Ménagère / catalog / Marché de Cocody · FR
+5:639 | Ménagère / product / Tomates fraîches · FR
+5:695 | Ménagère / cart / Ton panier · FR
+5:757 | Ménagère / slot / Ta livraison · FR
+5:815 | Ménagère / payment / Comment tu paies ? · FR
+5:876 | Ménagère / pending / Valide sur ton téléphone · FR
+5:930 | Ménagère / paid / Paiement réussi · FR
+5:983 | Ménagère / declined / Paiement refusé · FR
+5:6550 | Ménagère / magic / Ta liste magique · FR
+5:6602 | Ménagère / voice / Dis ta liste · FR
+5:6644 | Ménagère / voiceplay / Réécoute ta liste · FR
+5:6687 | Ménagère / photo / Ta liste en photo · FR
+5:6729 | Ménagère / estimate / Ton panier estimé · FR
+5:6778 | Ménagère / missing / Tomates indisponibles · FR
+5:6819 | Ménagère / replacement / Un remplacement ? · FR
+5:6865 | Ménagère / refund / Remplacement accepté · FR
+5:6907 | Ménagère / removed / Tomates retirées · FR
+5:6947 | Ménagère / tracking / Ta commande arrive · FR
+5:7003 | Ménagère / call / Joindre ton livreur · FR
+5:7042 | Ménagère / delivered / Bien reçu, Awa ? · FR

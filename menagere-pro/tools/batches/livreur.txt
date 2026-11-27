@@ -1,0 +1,42 @@
+﻿5:8659 | DL|FR|01-phone|Devenir livreur
+5:8729 | DL|FR|02-sms|Confirmer le numéro
+5:8798 | DL|FR|03-id|Pièce d’identité
+5:8866 | DL|FR|04-id-ready|Pièce ajoutée
+5:8936 | DL|FR|05-license|Permis de conduire
+5:9004 | DL|FR|06-license-ready|Permis ajouté
+5:9074 | DL|FR|07-bike|Photo de la moto
+5:9142 | DL|FR|08-bike-ready|Photo moto ajoutée
+5:9212 | DL|FR|09-pending|Validation en cours
+5:9282 | DL|FR|10-approved|Compte validé
+5:9418 | DL|FR|12-online|Tu es disponible
+5:9488 | DL|FR|13-offer|Une tournée pour toi
+5:9561 | DL|FR|14-tour|Ma tournée
+5:9638 | DL|FR|15-map|Aperçu du trajet
+5:9710 | DL|FR|16-collect|Collecte grossiste
+5:9785 | DL|FR|16-retail|Collecte boutique
+5:9858 | DL|FR|17-collected|Colis récupéré
+5:12454 | DL|FR|18-stop|Livrer à Abla
+5:12507 | DL|FR|19-pin|PIN de remise
+5:12576 | DL|FR|20-pin-error|PIN incorrect
+5:12620 | DL|FR|21-delivered|Livraison réussie
+5:12664 | DL|FR|22-failure|Pourquoi cet échec ?
+5:12711 | DL|FR|25-failed|Échec enregistré
+5:12758 | DL|FR|26-end|Tournée terminée
+5:12805 | DL|FR|26-end-failed|Tournée clôturée
+5:12852 | DL|FR|27-earnings|Mes gains du jour
+5:12907 | DL|FR|28-week|Gains de la semaine
+5:12951 | DL|FR|29-history|Historique de paie
+5:13002 | DL|FR|30-account|Mon compte livreur
+5:13052 | DL|FR|31-help|Aide terrain
+5:13139 | DL|FR|proof-absent|Justifier l’échec
+5:13187 | DL|FR|proof-ready-absent|Preuve ajoutée
+5:13233 | DL|FR|proof-address|Justifier l’échec
+5:13281 | DL|FR|proof-ready-address|Preuve ajoutée
+5:13327 | DL|FR|proof-refused|Justifier l’échec
+5:13375 | DL|FR|proof-ready-refused|Preuve ajoutée
+5:13421 | DL|FR|proof-other|Justifier l’échec
+5:13469 | DL|FR|proof-ready-other|Preuve ajoutée
+5:38007 | DL|FR|02-sms-resent|Nouveau code SMS
+5:38058 | DL|FR|11-home-earned|Après ma tournée
+5:56099 | DL|FR|call-support|Aperçu de l’appel
+5:56149 | DL|FR|call-client|Aperçu de l’appel

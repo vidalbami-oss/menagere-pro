@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg, #ffffff); }
+  /* Show only the round mark (left square of the horizontal logo 240×58.1443). */
+  .mark { position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); transform: translate(-50%, -50%); overflow: hidden; border-radius: 50%; }
+  .mark img { height: 100%; width: auto; display: block; }
+</style></head>
+<body><div class="mark"><img src="../../menagere-pro/assets/logo.svg" alt=""></div>
+<script>
+  const p = new URLSearchParams(location.search);
+  document.documentElement.style.setProperty('--s', (p.get('scale') || 0.78) * 100 + 'vmin');
+  if (p.get('bg')) document.documentElement.style.setProperty('--bg', p.get('bg'));
+</script></body></html>

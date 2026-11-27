@@ -1,0 +1,50 @@
+﻿5:26164 | Boutique / states-baskets / Paniers / États · FR
+5:26239 | Boutique / baskets-empty / Paniers / Vide · FR
+5:26318 | Boutique / baskets-loading / Paniers / Chargement · FR
+5:26396 | Boutique / baskets-offline / Paniers / Hors connexion · FR
+5:26475 | Boutique / baskets-error / Paniers / Erreur · FR
+5:26556 | Boutique / states-prepare / Préparation / États · FR
+5:26631 | Boutique / prepare-empty / Préparation / Vide · FR
+5:26710 | Boutique / prepare-loading / Préparation / Chargement · FR
+5:26788 | Boutique / prepare-offline / Préparation / Hors connexion · FR
+5:26867 | Boutique / prepare-error / Préparation / Erreur · FR
+5:26948 | Boutique / states-wholesalers / Grossistes / États · FR
+5:27023 | Boutique / wholesalers-empty / Grossistes / Vide · FR
+5:27102 | Boutique / wholesalers-loading / Grossistes / Chargement · FR
+5:27180 | Boutique / wholesalers-offline / Grossistes / Hors connexion · FR
+5:27259 | Boutique / wholesalers-error / Grossistes / Erreur · FR
+5:27340 | Boutique / states-wholesalecatalog / Catalogue de gros / États · FR
+5:27415 | Boutique / wholesalecatalog-empty / Catalogue de gros / Vide · FR
+5:27494 | Boutique / wholesalecatalog-loading / Catalogue de gros / Chargement · FR
+5:27572 | Boutique / wholesalecatalog-offline / Catalogue de gros / Hors connexion · FR
+5:27651 | Boutique / wholesalecatalog-error / Catalogue de gros / Erreur · FR
+5:27732 | Boutique / states-supplycart / Panier pro / États · FR
+5:27807 | Boutique / supplycart-empty / Panier pro / Vide · FR
+5:27886 | Boutique / supplycart-loading / Panier pro / Chargement · FR
+5:27964 | Boutique / supplycart-offline / Panier pro / Hors connexion · FR
+5:28043 | Boutique / supplycart-error / Panier pro / Erreur · FR
+5:28124 | Boutique / states-receive / Réception / États · FR
+5:28199 | Boutique / receive-empty / Réception / Vide · FR
+5:28278 | Boutique / receive-loading / Réception / Chargement · FR
+5:28356 | Boutique / receive-offline / Réception / Hors connexion · FR
+5:28435 | Boutique / receive-error / Réception / Erreur · FR
+5:28516 | Boutique / states-products / Produits / États · FR
+5:28591 | Boutique / products-empty / Produits / Vide · FR
+5:28670 | Boutique / products-loading / Produits / Chargement · FR
+5:28748 | Boutique / products-offline / Produits / Hors connexion · FR
+5:28827 | Boutique / products-error / Produits / Erreur · FR
+5:28908 | Boutique / states-sales / Ventes / États · FR
+5:28983 | Boutique / sales-empty / Ventes / Vide · FR
+5:29062 | Boutique / sales-loading / Ventes / Chargement · FR
+5:29140 | Boutique / sales-offline / Ventes / Hors connexion · FR
+5:29219 | Boutique / sales-error / Ventes / Erreur · FR
+5:29300 | Boutique / states-payout / Versements / États · FR
+5:29375 | Boutique / payout-empty / Versements / Vide · FR
+5:29454 | Boutique / payout-loading / Versements / Chargement · FR
+5:29532 | Boutique / payout-offline / Versements / Hors connexion · FR
+5:29611 | Boutique / payout-error / Versements / Erreur · FR
+5:29692 | Boutique / states-employees / Employés / États · FR
+5:29767 | Boutique / employees-empty / Employés / Vide · FR
+5:29846 | Boutique / employees-loading / Employés / Chargement · FR
+5:29924 | Boutique / employees-offline / Employés / Hors connexion · FR
+5:30003 | Boutique / employees-error / Employés / Erreur · FR

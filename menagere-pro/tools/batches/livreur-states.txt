@@ -1,0 +1,30 @@
+﻿5:17912 | DL|FR|states-tour|Ma tournée · États de la liste
+5:17976 | DL|FR|state-tour-empty|Ma tournée · Vide
+5:18042 | DL|FR|state-tour-loading|Ma tournée · Chargement
+5:18107 | DL|FR|state-tour-offline|Ma tournée · Hors connexion
+5:18173 | DL|FR|state-tour-error|Ma tournée · Erreur
+5:18241 | DL|FR|states-parcels|Colis du grossiste · États de la liste
+5:18305 | DL|FR|state-parcels-empty|Colis du grossiste · Vide
+5:18371 | DL|FR|state-parcels-loading|Colis du grossiste · Chargement
+5:18436 | DL|FR|state-parcels-offline|Colis du grossiste · Hors connexion
+5:18502 | DL|FR|state-parcels-error|Colis du grossiste · Erreur
+5:18570 | DL|FR|states-retail|Colis de la boutique · États de la liste
+5:18634 | DL|FR|state-retail-empty|Colis de la boutique · Vide
+5:18700 | DL|FR|state-retail-loading|Colis de la boutique · Chargement
+5:18765 | DL|FR|state-retail-offline|Colis de la boutique · Hors connexion
+5:18831 | DL|FR|state-retail-error|Colis de la boutique · Erreur
+5:18899 | DL|FR|states-earnings|Gains du jour · États de la liste
+5:18963 | DL|FR|state-earnings-empty|Gains du jour · Vide
+5:19029 | DL|FR|state-earnings-loading|Gains du jour · Chargement
+5:19094 | DL|FR|state-earnings-offline|Gains du jour · Hors connexion
+5:19160 | DL|FR|state-earnings-error|Gains du jour · Erreur
+5:19228 | DL|FR|states-week|Gains de la semaine · États de la liste
+5:19292 | DL|FR|state-week-empty|Gains de la semaine · Vide
+5:19358 | DL|FR|state-week-loading|Gains de la semaine · Chargement
+5:19423 | DL|FR|state-week-offline|Gains de la semaine · Hors connexion
+5:19489 | DL|FR|state-week-error|Gains de la semaine · Erreur
+5:19557 | DL|FR|states-history|Historique de paie · États de la liste
+5:19621 | DL|FR|state-history-empty|Historique de paie · Vide
+5:19687 | DL|FR|state-history-loading|Historique de paie · Chargement
+5:19752 | DL|FR|state-history-offline|Historique de paie · Hors connexion
+5:19818 | DL|FR|state-history-error|Historique de paie · Erreur

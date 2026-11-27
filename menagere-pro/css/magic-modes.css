@@ -1,0 +1,88 @@
+/* Liste magique · 4 modes (js/magic-modes.js)
+   Motion (coupé si prefers-reduced-motion) :
+   - indicateur du mode actif : translateX 320 ms
+   - panneau : fondu + translation horizontale (vers la droite ou la gauche selon le sens), 300 ms
+   - Scanner : ligne laser en boucle sur un mini cadre
+   - Dicter : anneaux qui pulsent autour du micro, barres de niveau animées en JS (scaleY)
+   - ajout d'articles : pastille « +N » (pop puis fondu), lueur sur le champ (css/scan.css) */
+/* onglet « Liste Magique » de la barre du bas : icône micro au-dessus, libellé sur 2 lignes compactes */
+.bnav .tab.special span { font-size: 12px; line-height: 15px; font-weight: 600; }
+
+.mm { --ease: cubic-bezier(.2, .75, .2, 1); width: 100%; display: flex; flex-direction: column; gap: 12px; }
+
+.mm-tabs { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--vert-pale); border-radius: 16px; padding: 4px; }
+.mm-ind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 12px; background: #fff;
+  box-shadow: 0 2px 8px -2px rgba(16,37,26,.25); transition: transform .32s var(--ease); }
+.mm-tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; padding: 6px 0;
+  border: 0; background: none; border-radius: 12px; cursor: pointer; color: var(--vert-profond); font-size: 11.5px; line-height: 16px; letter-spacing: -.01em; font-weight: 500; transition: color .2s; }
+.mm-tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mm-tab.on { color: var(--nuit); font-weight: 600; letter-spacing: -.02em; }
+.mm-tab.on svg { color: var(--vert); }
+.mm-tab:focus-visible { outline: 3px solid var(--mangue); outline-offset: -3px; }
+
+.mm-panel { background: #fff; border: 1px solid var(--bordure); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mm-panel.in > * { animation: mm-in .3s var(--ease) backwards; }
+.mm-panel.in > :nth-child(2) { animation-delay: 50ms; }
+.mm-panel.in > :nth-child(3) { animation-delay: 100ms; }
+@keyframes mm-in { from { opacity: 0; transform: translateX(var(--dx, 0px)); } }
+.mm-p { font-size: 14px; line-height: 21px; color: #4d5c54; }
+.mm-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.mm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.mm-row .btn { flex: 1 1 140px; }
+
+/* Scanner : mini cadre avec laser */
+.mm-scan-demo { position: relative; height: 86px; border-radius: 12px; background: var(--creme); overflow: hidden; padding: 16px 28px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.mm-scan-demo i { position: absolute; width: 16px; height: 16px; border: 3px solid var(--vert); }
+.mm-scan-demo i:nth-child(1) { left: 8px; top: 8px; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+.mm-scan-demo i:nth-child(2) { right: 8px; top: 8px; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+.mm-scan-demo i:nth-child(3) { left: 8px; bottom: 8px; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+.mm-scan-demo i:nth-child(4) { right: 8px; bottom: 8px; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+.mm-scan-demo b { display: block; height: 8px; border-radius: 4px; background: #e1e9e4; width: 70%; }
+.mm-scan-demo b:nth-of-type(2) { width: 52%; }
+.mm-scan-demo b:nth-of-type(3) { width: 62%; }
+.mm-scan-demo span { position: absolute; left: 14px; right: 14px; top: 10px; height: 2px; border-radius: 2px; background: var(--vert);
+  box-shadow: 0 0 10px 2px rgba(46,133,88,.45); animation: mm-sweep 1.8s ease-in-out infinite alternate; }
+@keyframes mm-sweep { to { transform: translateY(64px); } }
+
+/* Dicter */
+.mm-voice { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.mm-mic { position: relative; width: 76px; height: 76px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: var(--mangue); color: var(--vert-profond); box-shadow: 0 8px 20px -8px rgba(16,37,26,.45); transition: transform .15s, background .2s; }
+.mm-mic svg { width: 32px; height: 32px; position: relative; z-index: 1; }
+.mm-mic:active { transform: scale(.95); }
+.mm-mic:focus-visible { outline: 3px solid var(--vert); outline-offset: 3px; }
+.mm-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--vert); opacity: 0; pointer-events: none; }
+.mm-voice[data-st="listen"] .mm-mic { background: var(--vert); color: #fff; }
+.mm-voice[data-st="listen"] .mm-ring { animation: mm-pulse 1.6s ease-out infinite; }
+.mm-voice[data-st="listen"] .mm-ring.r2 { animation-delay: .8s; }
+.mm-voice[data-st="ask"] .mm-mic { opacity: .7; }
+.mm-voice[data-st="denied"] .mm-mic { background: #eceeed; color: #8a958f; }
+@keyframes mm-pulse { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+.mm-bars { display: flex; align-items: flex-end; gap: 4px; height: 28px; }
+.mm-bars i { width: 5px; height: 100%; border-radius: 3px; background: var(--vert); transform: scaleY(.12); transform-origin: bottom; opacity: .35; transition: opacity .2s; }
+.mm-voice[data-st="listen"] .mm-bars i { opacity: 1; }
+.mm-status { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--nuit); }
+.mm-live { min-height: 22px; font-size: 15px; line-height: 22px; font-style: italic; color: var(--vert-profond); }
+.mm-note { font-size: 13px; line-height: 19px; color: #7a6a3a; background: #fff8e8; border-radius: 10px; padding: 8px 10px; }
+.mm-link { background: none; border: 0; padding: 0; color: var(--vert-profond); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* Photo jointe */
+.mm-photo { width: 100%; display: grid; grid-template-columns: 64px 1fr; gap: 4px 12px; align-items: center; background: #fff; border: 1px solid var(--bordure); border-radius: 16px; padding: 10px; }
+.mm-photo.in { animation: mm-up .32s var(--ease); }
+.mm-photo img { grid-row: 1 / span 2; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+.mm-photo-txt { display: flex; flex-direction: column; }
+.mm-photo-txt b { font-size: 15px; line-height: 20px; }
+.mm-photo-txt span { font-size: 13px; line-height: 18px; color: #6b7a72; }
+.mm-photo-btns { display: flex; gap: 6px; }
+.mm-chip { border: 1px solid var(--bordure); background: var(--vert-pale); color: var(--vert-profond); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 32px; }
+
+/* Pastille « +N articles » */
+.mm-added { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--vert); color: #fff; font-size: 12px; line-height: 18px; font-weight: 700; opacity: 0; transform: scale(.8); transition: opacity .4s, transform .4s var(--ease); vertical-align: 1px; }
+.mm-added:empty { display: none; }
+.mm-added.on { opacity: 1; transform: none; animation: mm-pop .36s var(--ease); }
+@keyframes mm-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+@keyframes mm-up { from { opacity: 0; transform: translateY(8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mm *, .mm-photo, .mm-added { animation: none !important; transition: none !important; }
+}

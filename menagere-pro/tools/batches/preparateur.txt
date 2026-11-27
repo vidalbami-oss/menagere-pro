@@ -1,0 +1,48 @@
+﻿5:1035 | PF|FR|01-login|Connexion terrain
+5:1082 | PF|FR|02-sms|Vérifier mon numéro
+5:1187 | PF|FR|04-shops|Achats par vendeuse
+5:1249 | PF|FR|05-vendor|Chez Mama Awa
+5:1305 | PF|FR|06-purchase|Enregistrer l’achat
+5:1359 | PF|FR|07-proof|Photo ajoutée
+5:1408 | PF|FR|08-missing|Proposer un remplacement
+5:1462 | PF|FR|09-wait|Attendre l’accord
+5:1514 | PF|FR|10-accepted|Remplacement accepté
+5:1562 | PF|FR|11-refused|Remplacement refusé
+5:1612 | PF|FR|12-baskets|Composer les paniers
+5:1668 | PF|FR|13-basket|Panier A01 · Abla
+5:1721 | PF|FR|14-overbudget|Budget dépassé
+5:1772 | PF|FR|15-ready|Panier prêt
+5:1821 | PF|FR|16-code|Code du livreur
+5:1873 | PF|FR|17-code-error|Code incorrect
+5:1919 | PF|FR|18-handed|Panier remis
+5:1967 | PF|FR|19-summary|Récap du créneau
+5:2020 | PF|FR|20-account|Mon compte
+5:2119 | PF|FR|22-help|Besoin d’aide ?
+5:15280 | PF|FR|states-shops|Achats par vendeuse · États de la liste
+5:15344 | PF|FR|state-shops-empty|Achats par vendeuse · Vide
+5:15410 | PF|FR|state-shops-loading|Achats par vendeuse · Chargement
+5:15475 | PF|FR|state-shops-offline|Achats par vendeuse · Hors connexion
+5:15541 | PF|FR|state-shops-error|Achats par vendeuse · Erreur
+5:15609 | PF|FR|states-vendor|Articles de Mama Awa · États de la liste
+5:15673 | PF|FR|state-vendor-empty|Articles de Mama Awa · Vide
+5:15739 | PF|FR|state-vendor-loading|Articles de Mama Awa · Chargement
+5:15804 | PF|FR|state-vendor-offline|Articles de Mama Awa · Hors connexion
+5:15870 | PF|FR|state-vendor-error|Articles de Mama Awa · Erreur
+5:15938 | PF|FR|states-baskets|Paniers du créneau · États de la liste
+5:16002 | PF|FR|state-baskets-empty|Paniers du créneau · Vide
+5:16068 | PF|FR|state-baskets-loading|Paniers du créneau · Chargement
+5:16133 | PF|FR|state-baskets-offline|Paniers du créneau · Hors connexion
+5:16199 | PF|FR|state-baskets-error|Paniers du créneau · Erreur
+5:16267 | PF|FR|states-summary|Récapitulatif · États de la liste
+5:16331 | PF|FR|state-summary-empty|Récapitulatif · Vide
+5:16397 | PF|FR|state-summary-loading|Récapitulatif · Chargement
+5:16462 | PF|FR|state-summary-offline|Récapitulatif · Hors connexion
+5:16528 | PF|FR|state-summary-error|Récapitulatif · Erreur
+5:30136 | PF|FR|06-rice|Enregistrer l’achat
+5:30190 | PF|FR|07-rice|Justificatif ajouté
+5:30239 | PF|FR|06-fish|Enregistrer l’achat
+5:30293 | PF|FR|07-fish|Justificatif ajouté
+5:37909 | PF|FR|02-sms-resent|Nouveau code SMS
+5:56003 | PF|FR|call-support|Aperçu de l’appel
+5:68986 | PF|FR|06-onions|Acheter les oignons
+5:69040 | PF|FR|07-onions|Ticket des oignons

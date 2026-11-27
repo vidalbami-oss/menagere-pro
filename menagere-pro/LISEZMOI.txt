@@ -1,0 +1,38 @@
+MÉNAGÈRE PRO — Le quartier, au cœur de chaque livraison (Abidjan)
+=====================================================================
+
+Contenu : application complète, 399 écrans, 6 espaces
+  Ménagère · Boutique du quartier · Grossiste · Préparateur au marché · Livreur · Opérations (web)
+  + catalogue de 165 produits courants d'Abidjan (prix indicatifs).
+
+1) UTILISER SUR UN ORDINATEUR (Windows)
+   - Décompresser le ZIP.
+   - Double-cliquer sur « Lancer Menagere Pro.bat ».
+     · Si Node.js est installé : l'application s'ouvre sur http://localhost:5173
+       (garder la fenêtre noire ouverte pendant l'utilisation).
+     · Sinon : index.html s'ouvre directement dans le navigateur.
+   - Mac / Linux : ouvrir index.html, ou lancer « node tools/serve.js ».
+
+2) INSTALLER SUR UN TÉLÉPHONE (Android / iPhone)
+   L'application est une « PWA » : elle s'installe depuis le navigateur une fois en ligne.
+   - Mettre le contenu du dossier sur un hébergement HTTPS
+     (ex. : Netlify, Vercel, GitHub Pages, ou votre serveur).
+   - Ouvrir l'adresse sur le téléphone avec Chrome (Android) ou Safari (iPhone).
+   - Menu ⋮ → « Installer l'application » (Android) / Partager → « Sur l'écran d'accueil » (iPhone).
+   L'icône Ménagère Pro apparaît alors comme une application normale.
+
+3) À L'OUVERTURE
+   L'application demande « Qui es-tu ? » : Ménagère, Boutique du quartier, Grossiste,
+   Préparateur au marché ou Livreur. Chacun ne voit que son espace :
+   - les ménagères voient les boutiques de leur quartier (jamais les grossistes) ;
+   - seules les boutiques validées voient les grossistes et leurs prix de gros ;
+   - le centre Opérations ne s'ouvre que sur ordinateur.
+   « Changer de profil » en haut de l'écran. Vue démo de tous les espaces : adresse …/#/espaces
+
+4) À SAVOIR
+   - Paiements, SMS, appels, imports et livraisons sont simulés (données de démonstration).
+   - Les données (commandes, profil) restent dans le navigateur de l'appareil.
+     Pour faire travailler plusieurs téléphones ensemble, il faudra un serveur partagé.
+   - Livraisons : connecteur prêt dans js/diddisend.js (mode simulation tant que l'API
+     n'est pas configurée dans js/config.js). Le nom du service n'apparaît pas dans l'application.
+   - Prix du catalogue : à mettre à jour dans js/catalogue.js.

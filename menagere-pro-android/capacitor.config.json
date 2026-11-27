@@ -1,0 +1,8 @@
+{
+  "appId": "com.menagerepro.app",
+  "appName": "Ménagère Pro",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f6f8f5"
+  }
+}

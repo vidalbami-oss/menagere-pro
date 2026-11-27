@@ -1,0 +1,180 @@
+/* =========================================================
+   Ménagère Pro — motion design
+   Intro animée, transitions d'écran, réactions au toucher.
+   ========================================================= */
+:root {
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* ---------- Réactions au toucher ---------- */
+.btn, .card, .fcard, .chip, .option, .bnav .tab, .l-field .fnav .tab, .l-desk .side .item,
+.cat-add, .cat-row, .stepper button, .tb-btn, .space-card, .flow-banner, .table .tr, .back, .fback,
+.toolbar .tb-home, .kpi, .badge {
+  transition: transform .24s var(--ease-out), box-shadow .3s var(--ease-out), background-color .2s,
+    border-color .2s, color .2s, filter .2s, opacity .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+a, button, [data-go], [data-role], [data-toast] { -webkit-tap-highlight-color: transparent; }
+
+.is-pressed { transform: scale(.96); transition-duration: .09s; }
+.card.is-pressed, .fcard.is-pressed, .flow-banner.is-pressed, .space-card.is-pressed, .cat-row.is-pressed,
+.panel.is-pressed, .kpi.is-pressed { transform: scale(.982); }
+.table .tr.is-pressed, .l-desk .side .item.is-pressed { transform: none; background-color: var(--vert-pale); }
+.btn.is-pressed { filter: brightness(.94); }
+
+/* Ripple : calque posé au-dessus de l'élément touché (aucun impact sur la mise en page) */
+.mp-ripple { position: fixed; z-index: 90; pointer-events: none; overflow: hidden; }
+.mp-ripple > i {
+  position: absolute; border-radius: 50%; background: var(--rc, rgba(46,133,88,.18));
+  transform: translate(-50%, -50%) scale(0); animation: mp-ripple .6s var(--ease-out) forwards;
+}
+.mp-ripple.out { opacity: 0; transition: opacity .35s ease; }
+@keyframes mp-ripple { to { transform: translate(-50%, -50%) scale(1); } }
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { box-shadow: 0 8px 20px -6px rgba(46,133,88,.45); filter: brightness(1.05); }
+  .btn.secondary:hover, .btn.ghost:hover { box-shadow: 0 6px 16px -8px rgba(23,56,38,.25); }
+  [data-go].card:hover, button.card:hover, [data-go].fcard:hover, .space-card:hover, [data-role].card:hover {
+    transform: translateY(-2px); box-shadow: 0 14px 30px -16px rgba(23,56,38,.35);
+  }
+  .flow-banner[data-go]:hover { transform: translateY(-1px); }
+}
+.btn:focus-visible, .card:focus-visible, .chip:focus-visible, .tab:focus-visible, .item:focus-visible {
+  outline: 3px solid rgba(46,133,88,.35); outline-offset: 2px;
+}
+
+/* ---------- Contrôles ---------- */
+.input, .otp input { transition: border-color .2s, box-shadow .25s var(--ease-out); }
+.otp input:focus { box-shadow: 0 0 0 4px rgba(46,133,88,.14); transform: translateY(-1px); }
+.chip.on, .cat-add.on { animation: mp-pop .38s var(--ease-spring); }
+.option .radio { transition: border-width .3s var(--ease-spring), border-color .2s; }
+.switch::after { transition: left .32s var(--ease-spring), width .2s var(--ease-out); }
+.switch.is-pressed { transform: none; }
+.switch.is-pressed::after { width: 28px; }
+.switch.on.is-pressed::after { left: 17px; }
+.mp-pop { animation: mp-pop .38s var(--ease-spring); }
+.stepper .val { display: inline-block; }
+
+/* Navigation : onglet actif */
+.bnav .tab.on, .l-field .fnav .tab.on, .l-desk .side .item.on { animation: mp-tab .45s var(--ease-spring); }
+.bnav .tab.on .icon, .l-field .fnav .tab.on .icon { animation: mp-bounce .6s var(--ease-spring); }
+
+/* Retours visuels */
+.toast {
+  transform: translateX(-50%) translateY(24px) scale(.94);
+  transition: opacity .3s ease, transform .5s var(--ease-spring);
+  box-shadow: 0 16px 36px -12px rgba(23,56,38,.55);
+  text-align: center;
+}
+.toast.show { transform: translateX(-50%) translateY(0) scale(1); }
+.overlay { animation: mp-fade .28s ease backwards; backdrop-filter: blur(2px); }
+.modal { animation: mp-modal .45s var(--ease-spring) backwards .04s; }
+.cat-bar { animation: mp-up .5s var(--ease-spring); box-shadow: 0 14px 30px -12px rgba(23,56,38,.5); }
+.flow-banner { animation: mp-banner .6s var(--ease-spring) .25s backwards; }
+.step.current::before { animation: mp-ring 1.8s var(--ease-out) infinite; }
+.progress > i { transform-origin: left center; animation: mp-grow-x 1s var(--ease-out) .2s backwards; }
+.bars > i, .bars > .bar, .bar-col > i {
+  transform-origin: center bottom; animation: mp-grow-y .9s var(--ease-out) backwards;
+  animation-delay: calc(.15s + var(--b, 0) * 45ms);
+}
+.spinner { animation-timing-function: var(--ease-in-out); }
+
+/* ---------- Transitions d'écran (enfants décalés) ---------- */
+.mp-in { animation: mp-enter-fwd .55s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+[data-dir="back"] > .mp-in { animation-name: mp-enter-back; }
+[data-dir="fade"] > .mp-in { animation-name: mp-enter-fade; }
+.l-field .ftitle.mp-in, .l-field .fback.mp-in { animation-duration: .5s; }
+.l-app > header.mp-in { animation-name: mp-enter-fade; }
+
+@keyframes mp-enter-fwd { from { opacity: 0; transform: translate3d(16px, 8px, 0); } }
+@keyframes mp-enter-back { from { opacity: 0; transform: translate3d(-16px, 8px, 0); } }
+@keyframes mp-enter-fade { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+@keyframes mp-fade { from { opacity: 0; } }
+@keyframes mp-pop { 0% { transform: scale(.88); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes mp-tab { from { background-color: transparent; transform: scale(.92); } }
+@keyframes mp-bounce { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-4px) scale(1.12); } 100% { transform: none; } }
+@keyframes mp-modal { from { opacity: 0; transform: translateY(18px) scale(.94); } }
+@keyframes mp-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes mp-banner { from { opacity: 0; transform: translateY(-10px) scale(.97); } }
+@keyframes mp-ring { 0% { box-shadow: 0 0 0 0 rgba(46,133,88,.45); } 70%, 100% { box-shadow: 0 0 0 9px rgba(46,133,88,0); } }
+@keyframes mp-grow-x { from { transform: scaleX(0); } }
+@keyframes mp-grow-y { from { transform: scaleY(0); } }
+
+/* =========================================================
+   Intro : logo dessiné, slogan tapé, message de bienvenue
+   ========================================================= */
+.mp-intro {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--creme); overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none;
+  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+}
+.mp-intro-halo {
+  position: absolute; width: 140vmax; height: 140vmax; left: 50%; top: 46%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(46,133,88,.13) 0, rgba(46,133,88,.05) 22%, transparent 45%);
+  transform: translate(-50%, -50%) scale(.4); opacity: 0; animation: mp-halo 2.4s var(--ease-out) .1s forwards;
+}
+.mp-intro-orb { position: absolute; border-radius: 50%; filter: blur(40px); opacity: 0; pointer-events: none; animation: mp-orb 6s var(--ease-in-out) .3s infinite alternate; }
+.mp-intro-orb.a { width: 260px; height: 260px; background: rgba(242,163,58,.22); left: -80px; bottom: 8%; }
+.mp-intro-orb.b { width: 300px; height: 300px; background: rgba(46,133,88,.18); right: -110px; top: 6%; animation-delay: 1s; }
+.mp-intro-center { position: relative; display: flex; flex-direction: column; align-items: center; transition: transform .7s var(--ease-out), opacity .5s ease, filter .6s ease; }
+.mp-intro-logo { width: min(74vw, 320px); animation: mp-logo-settle 1s var(--ease-in-out) 1.05s backwards; }
+.mp-intro-logo svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Le cercle et la flèche se dessinent, la feuille pousse, le point mangue apparaît */
+.mp-intro .mp-mark path[stroke] { stroke-dasharray: 100; stroke-dashoffset: 100; animation: mp-draw .95s var(--ease-in-out) .15s forwards; }
+.mp-intro .mp-mark > path:nth-of-type(2) { animation-duration: .4s; animation-delay: .9s; }
+.mp-intro .mp-mark > g path[stroke] { animation-duration: .5s; animation-delay: 1s; }
+.mp-intro .mp-mark > path:nth-of-type(4) { transform-box: fill-box; transform-origin: 50% 100%; animation: mp-leaf .8s var(--ease-spring) .45s backwards; }
+.mp-intro .mp-mark > path:nth-of-type(3) { transform-box: fill-box; transform-origin: center; animation: mp-dot .55s var(--ease-spring) 1.15s backwards; }
+.mp-intro .mp-word .mp-l { transform-box: fill-box; animation: mp-word .9s var(--ease-out) backwards; animation-delay: calc(1.3s + var(--i) * .14s); }
+
+.mp-slogan {
+  margin-top: 26px; min-height: 1.6em; max-width: 320px; text-align: center;
+  font-size: clamp(15px, 4.4vw, 18px); line-height: 1.5; color: var(--vert-profond); letter-spacing: .01em;
+}
+.mp-slogan .ch { opacity: 0; transition: opacity .18s ease; }
+.mp-slogan .ch.on { opacity: 1; }
+.mp-slogan .ch.k { color: var(--vert); font-weight: 600; }
+.mp-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 1px; vertical-align: -.14em; background: var(--mangue); border-radius: 1px; opacity: 0; }
+.mp-caret.on { opacity: 1; animation: mp-blink 1s steps(1) infinite; }
+.mp-caret.done { opacity: 0; transition: opacity .4s; animation: none; }
+.mp-rule { width: 44px; height: 3px; border-radius: 2px; background: var(--mangue); margin-top: 18px; transform: scaleX(0); transition: transform .7s var(--ease-out); }
+.mp-rule.on { transform: scaleX(1); }
+
+.mp-intro-foot {
+  position: absolute; left: 24px; right: 24px; bottom: calc(44px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .8s var(--ease-out);
+}
+.mp-intro-foot.on { opacity: 1; transform: none; }
+.mp-welcome-title { font-size: 18px; font-weight: 700; color: var(--nuit); }
+.mp-welcome-sub { font-size: 14px; color: var(--nuit); opacity: .75; }
+.mp-intro-bar { width: 120px; height: 3px; border-radius: 2px; background: var(--bordure); margin-top: 14px; overflow: hidden; }
+.mp-intro-bar > i { display: block; height: 100%; width: 100%; background: var(--vert); transform-origin: left; transform: scaleX(0); }
+.mp-intro-foot.on .mp-intro-bar > i { transform: scaleX(1); transition: transform var(--hold, 1.4s) linear; }
+.mp-intro-skip {
+  position: absolute; right: 16px; top: calc(14px + env(safe-area-inset-top)); height: 36px; padding: 0 14px; border-radius: 18px;
+  border: 1px solid var(--bordure); background: rgba(255,255,255,.7); color: var(--nuit); font-size: 13px; cursor: pointer;
+  opacity: 0; animation: mp-enter-fade .5s ease .8s forwards;
+}
+.mp-intro.out { pointer-events: none; animation: mp-intro-out .7s var(--ease-in-out) forwards; }
+.mp-intro.out .mp-intro-center { transform: translateY(-14px) scale(.94); filter: blur(2px); }
+.mp-intro.out .mp-intro-foot { transform: translateY(10px); opacity: 0; transition-duration: .35s; }
+
+@keyframes mp-halo { to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes mp-orb { 0% { opacity: .5; transform: translate(0, 0); } 100% { opacity: 1; transform: translate(30px, -24px); } }
+@keyframes mp-draw { to { stroke-dashoffset: 0; } }
+@keyframes mp-leaf { from { opacity: 0; transform: scale(0) rotate(-24deg); } }
+@keyframes mp-dot { from { opacity: 0; transform: scale(0); } }
+/* Le logo démarre centré sur son emblème, puis glisse pour laisser entrer le nom */
+@keyframes mp-logo-settle { from { transform: translateX(37.9%) scale(1.25); } }
+@keyframes mp-word { from { opacity: 0; transform: translateX(-8px); clip-path: inset(0 100% 0 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+@keyframes mp-blink { 50% { opacity: 0; } }
+@keyframes mp-intro-out { to { opacity: 0; visibility: hidden; } }
+
+/* Accessibilité : mouvement réduit */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

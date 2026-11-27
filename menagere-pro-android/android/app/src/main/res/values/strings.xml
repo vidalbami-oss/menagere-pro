@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ménagère Pro</string>
+    <string name="title_activity_main">Ménagère Pro</string>
+    <string name="package_name">com.menagerepro.app</string>
+    <string name="custom_url_scheme">com.menagerepro.app</string>
+</resources>

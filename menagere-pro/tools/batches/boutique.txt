@@ -1,0 +1,41 @@
+﻿5:11194 | Boutique / phone / Votre boutique, connectée · FR
+5:11213 | Boutique / sms / Vérifiez votre numéro · FR
+5:11232 | Boutique / info / Votre boutique · FR
+5:11268 | Boutique / identity / Vérification d’identité · FR
+5:11292 | Boutique / validation / Validation en cours · FR
+5:11310 | Boutique / validated / Votre compte est validé · FR
+5:11325 | Boutique / blocked / Accès non autorisé · FR
+5:11425 | Boutique / baskets / Vos paniers · FR
+5:11474 | Boutique / basketdetail / Nouveau panier n°1042 · FR
+5:11517 | Boutique / prepare / Préparer le panier · FR
+5:11567 | Boutique / missing / Un produit manque · FR
+5:11611 | Boutique / replacement / Votre proposition · FR
+5:11657 | Boutique / awaitreply / Réponse cliente attendue · FR
+5:11700 | Boutique / ready / Panier prêt · FR
+5:11744 | Boutique / collected / Panier remis au livreur · FR
+5:14576 | Boutique / wholesalers / Vos grossistes · FR
+5:14629 | Boutique / wholesalecatalog / Dépôt du Vivrier · FR
+5:14682 | Boutique / supplycart / Votre panier pro · FR
+5:14731 | Boutique / supplypayment / Payer votre stock · FR
+5:14780 | Boutique / supplytracking / Votre stock arrive · FR
+5:14827 | Boutique / adjusted / Quantité ajustée · FR
+5:14871 | Boutique / receive / Vérifier la réception · FR
+5:14920 | Boutique / discrepancy / Signaler un écart · FR
+5:14972 | Boutique / received / Réception enregistrée · FR
+5:15016 | Boutique / products / Vos produits · FR
+5:15069 | Boutique / addproduct / Nouveau produit · FR
+5:15126 | Boutique / editprice / Modifier le prix · FR
+5:22406 | Boutique / stockout / Disponibilité du produit · FR
+5:22456 | Boutique / hours / Horaires de la boutique · FR
+5:22505 | Boutique / money / Votre argent · FR
+5:22555 | Boutique / sales / Vos ventes · FR
+5:22605 | Boutique / payout / Vos versements · FR
+5:22653 | Boutique / account / Compte boutique · FR
+5:22711 | Boutique / employees / Votre équipe · FR
+5:22756 | Boutique / addemployee / Ajouter un employé · FR
+5:22803 | Boutique / help / Assistance boutique · FR
+5:22845 | Boutique / logout / Vous déconnecter ? · FR
+5:34039 | Boutique / supplytracking-adjusted / Votre stock arrive • 24 600 F · FR
+5:34100 | Boutique / receive-adjusted / Vérifier la réception • 24 600 F · FR
+5:34163 | Boutique / received-adjusted / Réception enregistrée • 24 600 F · FR
+5:62983 | Boutique / help-validation / Aide à la validation · FR

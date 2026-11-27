@@ -1,0 +1,114 @@
+/* Synchronisation avec le centre de pilotage interne (application web séparée, dossier ../pilotage).
+   Invisible pour les utilisateurs : aucune interface, aucune mention à l'écran.
+   Publie : inscriptions (dossiers), commandes, notifications (dont articles finis), messages du chat anonyme,
+            listes magiques (texte, mode utilisé, photo jointe), changements de profil.
+   Reçoit : décisions des opérateurs (dossier validé, refusé, pièces demandées) → notification dans l'app ;
+            une boutique validée accède alors à ses grossistes.
+   Adresse du relais : MP_CONFIG.pilotage.endpoint ; vide = automatique en développement local
+   (http://localhost:5180), désactivé ailleurs. Sans relais joignable, rien n'est bloqué : les envois échouent en silence.
+   Authentification : en-tête X-App-Key (MP_CONFIG.pilotage.appKey). Pièces : MP.sync.upload(blob, { ref, label }).
+   Principe : on observe les écritures de stockage local de l'app (aucun autre module n'est modifié). */
+(function () {
+  const MP = window.MP;
+  const cfg = (window.MP_CONFIG && window.MP_CONFIG.pilotage) || {};
+  // l'APK (Capacitor) est aussi servi sur « localhost » : pas de relais automatique sur le téléphone
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !window.Capacitor && location.port !== '';
+  const BASE = (cfg.endpoint || (local ? `http://${location.hostname === '[::1]' ? 'localhost' : location.hostname}:5180` : '')).replace(/\/$/, '');
+  if (!BASE || !window.fetch) { MP.sync = { enabled: false, emit() {}, upload: async () => null }; return; }
+  // clé du canal application (X-App-Key) : en production, préférer le webhook signé depuis le back-end de l'app
+  const KEY = cfg.appKey || 'dev-app-key';
+
+  const queue = []; let timer = 0, failures = 0;
+  const role = () => (MP.store && MP.store.role) || null;
+  function emit(type, data) {
+    queue.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, role: role(), at: Date.now(), data });
+    clearTimeout(timer); timer = setTimeout(flush, 400);
+  }
+  async function flush() {
+    if (!queue.length) return;
+    const batch = queue.splice(0, 30);
+    try {
+      const r = await fetch(BASE + '/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': KEY }, body: JSON.stringify(batch), keepalive: true });
+      if (!r.ok) throw new Error(r.status);
+      failures = 0;
+      if (queue.length) flush();
+    } catch (_) {
+      failures++;
+      if (failures < 4) { queue.unshift(...batch); setTimeout(flush, 2000 * failures); }
+      else queue.length = 0; // relais absent : on abandonne sans gêner l'app
+    }
+  }
+
+  /* ---------- Observation du stockage ---------- */
+  const parse = (v) => { try { return JSON.parse(v); } catch (_) { return null; } };
+  let magicT = 0;
+  function watch(storage, key, oldV, newV) {
+    if (key === 'mp.dossiers') {
+      const a = parse(oldV) || [], b = parse(newV) || [];
+      b.slice(a.length).forEach((d) => emit('inscription', d));
+    } else if (key === 'mp.notifs') {
+      const old = new Set((parse(oldV) || []).map((n) => n.id));
+      (parse(newV) || []).filter((n) => !old.has(n.id)).reverse()
+        .forEach((n) => emit(n.kind === 'rupture' || n.kind === 'info_stock' ? 'rupture' : 'notification', { to: n.to, kind: n.kind, title: n.title, text: n.text, order: n.order, item: n.item, repl: n.repl }));
+    } else if (key.startsWith('mp.chat.')) {
+      const a = parse(oldV) || [], b = parse(newV) || [];
+      b.slice(a.length).forEach((m) => emit('chat', { thread: key.slice(8), from: m.from, text: m.text, demo: !!m.demo }));
+    } else if (key === 'menagere-pro.v1') {
+      const a = parse(oldV) || {}, b = parse(newV) || {};
+      (b.orders || []).slice((a.orders || []).length).forEach((o) => emit('commande', o));
+      (b.orders || []).forEach((o) => { const p = (a.orders || []).find((x) => x.id === o.id); if (p && p.status !== o.status) emit('commande_statut', { id: o.id, status: o.status }); });
+      if (a.role !== b.role && b.role) emit('session', { role: b.role });
+    } else if (key === 'mp.profil.menage') {
+      // profil du ménage : OTP, informations de base, vérification facultative (photo, zone)
+      clearTimeout(watch._pv);
+      watch._pv = setTimeout(() => { const p = parse(newV) || {}; emit('profil_menage', { nom: p.nom, prenom: p.prenom, email: p.email, ville: p.ville, tel: p.tel, otp: !!p.otp, photo: p.photo && p.photo.length < 300000 ? p.photo : (p.photo ? 'trop_lourde' : null), zone: p.zone || null, moment: p.moment, consigne: p.consigne }); }, 800);
+    } else if (storage === sessionStorage && key === 'mp.magic') {
+      clearTimeout(magicT);
+      magicT = setTimeout(() => {
+        const m = parse(newV) || {}, pv = parse(localStorage.getItem('mp.profil.menage')) || {};
+        emit('liste_magique', { text: m.text, budget: m.budget, mode: sessionStorage.getItem('mp.magic.mode') || 'write', client: pv.prenom ? `${pv.prenom} ${(pv.nom || '')[0] || ''}.` : '', tel: pv.tel || '' });
+      }, 1500);
+    } else if (storage === sessionStorage && key === 'mp.magic.photo' && newV) {
+      emit('liste_photo', { image: newV.length < 600000 ? newV : null });
+    }
+  }
+  const orig = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    let old = null;
+    try { old = this.getItem(key); } catch (_) {}
+    orig.call(this, key, value);
+    try { if (old !== value) watch(this, String(key), old, String(value)); } catch (_) {}
+  };
+
+  /* ---------- Décisions du pilotage ---------- */
+  const ROLE_OF = { menage: 'menagere', boutiquier: 'boutique', grossiste: 'grossiste', preparateur: 'preparateur', livreur: 'livreur' };
+  function apply(d) {
+    const r = ROLE_OF[d.role] || d.role;
+    if (!MP.notif || !r) return;
+    if (d.action === 'valider') {
+      if (r === 'boutique' || r === 'grossiste' || r === 'livreur' || r === 'preparateur') MP.store.setRegistered(r); // la boutique validée voit ses grossistes
+      MP.notif.notify(r, 'validee', 'Ton dossier est validé', 'Bienvenue ! Ton compte est maintenant actif.');
+    } else if (d.action === 'refuser') MP.notif.notify(r, 'rupture', 'Ton dossier n’est pas accepté', d.reason || 'Contacte l’assistance pour en savoir plus.');
+    else if (d.action === 'demander') MP.notif.notify(r, 'rupture', 'Il manque une pièce à ton dossier', d.reason || 'Ajoute la pièce demandée depuis ton compte.');
+    else if (d.action === 'alerte') MP.notif.notify(r, 'info_stock', 'Message de l’équipe', d.reason || '');
+  }
+  let es = null, retry = 0;
+  function listen() {
+    if (!window.EventSource) return;
+    es = new EventSource(`${BASE}/api/stream?client=app&key=${encodeURIComponent(KEY)}`);
+    es.addEventListener('hello', () => { retry = 0; });
+    es.addEventListener('decision', (e) => { const d = parse(e.data); if (d) apply(d); });
+    es.onerror = () => { es.close(); if (++retry < 6) setTimeout(listen, 3000 * retry); };
+  }
+  listen();
+  emit('session', { role: role(), ua: navigator.userAgent.slice(0, 80) });
+  /* Téléversement d'une pièce (photo, PDF, vidéo de la moto) → identifiant de fichier côté HQ, ou null */
+  async function upload(blob, { ref = '', label = 'Pièce' } = {}) {
+    try {
+      const r = await fetch(`${BASE}/api/uploads?ref=${encodeURIComponent(ref)}&label=${encodeURIComponent(label)}`, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream', 'X-App-Key': KEY }, body: blob });
+      if (!r.ok) return null;
+      return (await r.json()).id || null;
+    } catch (_) { return null; }
+  }
+  MP.sync = { enabled: true, base: BASE, emit, upload };
+})();

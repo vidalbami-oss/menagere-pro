@@ -1,0 +1,3 @@
+# Données de production : base, pièces téléversées, secret serveur
+data/
+.env

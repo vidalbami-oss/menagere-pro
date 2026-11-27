@@ -1,0 +1,16 @@
+/* Configuration de Ménagère Pro HQ.
+   relay      : adresse du relais temps réel (server.js ou votre back-end).
+                ''   → même origine que la page (page servie par server.js) ;
+                null → aucune connexion : simulation seule.
+   transport  : 'sse' (Server-Sent Events, défaut) · 'ws' (WebSocket, wsUrl) · 'poll' (REST, toutes les pollMs).
+   token      : jeton opérateur envoyé avec les décisions (si le relais en exige un : PILOTAGE_TOKEN).
+   simulation : génère des événements réalistes en plus du flux réel (désactivable à l'écran). */
+window.PILOTAGE_CONFIG = {
+  relay: location.protocol.startsWith('http') ? '' : null,
+  transport: 'sse',
+  wsUrl: '',
+  pollMs: 3000,
+  token: '',
+  simulation: true,
+  simulationEveryMs: [4000, 9000],
+};
