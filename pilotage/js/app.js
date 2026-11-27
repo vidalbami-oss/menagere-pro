@@ -19,6 +19,7 @@
     { id: 'menages', label: 'Ménages', icon: '♥', profil: 'menage' },
     { id: 'preparateurs', label: 'Préparateurs', icon: '✋', profil: 'preparateur' },
     { id: 'livreurs', label: 'Livreurs', icon: '➜', profil: 'livreur' },
+    { id: 'conformite', label: 'Conformité KYC · AML', icon: '⚖' },
     { id: 'operateurs', label: 'Opérateurs', icon: '☰' },
   ];
   const TYPES = [['*', 'Tout'], ['inscription', 'Inscriptions'], ['commande', 'Commandes'], ['rupture', 'Ruptures'], ['dispo', 'Disponibilités'], ['chat', 'Chat'], ['liste_magique', 'Listes'], ['sonnerie', 'Accusés'], ['decision', 'Décisions']];
@@ -27,9 +28,9 @@
   const backend = () => PL.mode === 'backend';
   const can = (perm, profil) => PL.can(perm, profil);
   // espaces visibles : périmètre de l'opérateur (le serveur filtre aussi les données)
-  const viewAllowed = (v) => !backend() || (v.profil ? PL.inScope(v.profil) : v.id !== 'operateurs' || can('audit.lire') || can('operateurs.gerer'));
+  const viewAllowed = (v) => !backend() || (v.profil ? PL.inScope(v.profil) : v.id === 'conformite' ? can('aml.lire') || can('kyc.lire') : v.id !== 'operateurs' || can('audit.lire') || can('operateurs.gerer'));
   const ESPACES = { '*': 'Tous', grossiste: 'Grossistes', boutiquier: 'Boutiques', menage: 'Ménages', preparateur: 'Préparateurs', livreur: 'Livreurs' };
-  const ROLE_CODES = [['superviseur', 'Superviseure'], ['validation', 'Validation des dossiers'], ['support', 'Support et chat'], ['logistique', 'Logistique et livraisons'], ['lecture', 'Lecture seule']];
+  const ROLE_CODES = [['superviseur', 'Superviseure'], ['validation', 'Validation des dossiers'], ['support', 'Support et chat'], ['logistique', 'Logistique et livraisons'], ['conformite', 'Conformité (KYC · AML)'], ['lecture', 'Lecture seule']];
 
   /* ---------- Coquille ---------- */
   function shell() {
@@ -235,6 +236,117 @@
           ${table(['Date', 'Opérateur', 'Action', 'Cible', 'Détail'], A.map((a) => `<tr><td>${new Date(a.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(a.operateur)}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.cible)}</td><td>${esc(a.detail)}</td></tr>`))}`}</section>`;
   };
 
+  /* ---------- Conformité : identités (KYC), alertes anti-blanchiment (AML), déclarations de soupçon ---------- */
+  const conf = () => db().conformite || { kyc: [], alertes: [], declarations: [], regles: [] };
+  const KYC_ST = { non_commence: 'À faire', en_verification: 'À vérifier', verifie: 'Vérifiée', refuse: 'Refusée', suspendu: 'Suspendu' };
+  const AML_ST = { ouverte: 'Ouverte', en_examen: 'En examen', classee: 'Classée', declaree: 'Déclarée' };
+  const GRAV = { elevee: 'Élevée', moyenne: 'Moyenne', faible: 'Faible' };
+  const RISK = { eleve: 'Élevé', moyen: 'Moyen', faible: 'Faible' };
+  const grav = (g) => `<span class="pl-grav g-${g}">${GRAV[g] || g}</span>`;
+  const risk = (r, n) => `<span class="pl-risk r-${r}">${RISK[r] || r}${n != null ? ` · ${n}` : ''}</span>`;
+  const kst = (s) => `<span class="pl-kst k-${s}">${KYC_ST[s] || s}</span>`;
+  const dt = (t) => (t ? new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+  const dJ = (d) => (d ? new Date(d).toLocaleDateString('fr-FR') : '—');
+  const confCount = () => conf().alertes.filter((a) => a.statut === 'ouverte' || a.statut === 'en_examen').length + conf().kyc.filter((k) => k.statut === 'en_verification').length;
+  V.conformite = () => {
+    const C = conf();
+    if (!backend()) return `<div class="pl-head"><h1>Conformité · KYC et AML</h1><p>Identités, surveillance anti-blanchiment et déclarations de soupçon.</p></div><section class="pl-card"><p class="pl-empty">Disponible en mode connecté : les règles tournent sur le serveur HQ, à chaque événement de l’application.</p></section>`;
+    const openA = C.alertes.filter((a) => a.statut === 'ouverte' || a.statut === 'en_examen'), toCheck = C.kyc.filter((k) => k.statut === 'en_verification');
+    const t = cur('c', can('aml.lire') ? 'alertes' : 'kyc');
+    const tabsList = [...(can('aml.lire') ? [['alertes', 'Alertes AML', openA.length]] : []), ['kyc', 'Identités (KYC)', toCheck.length], ...(can('aml.lire') ? [['decl', 'Déclarations de soupçon', C.declarations.length]] : []), ['regles', 'Règles et plafonds']];
+    const body = t === 'alertes' ? table(['Date', 'Gravité', 'Règle', 'Sujet', 'Montant', 'Statut', ''], C.alertes.filter((a) => match(a.nom, a.sujet, a.regleLabel, a.detail)).map((a) => `<tr><td>${dt(a.at)}</td><td>${grav(a.gravite)}</td><td><b>${esc(a.regle)}</b> · ${esc(a.regleLabel)}</td><td>${esc(a.nom || '—')}<small class="pl-muted"> ${esc(RL[a.profil] || '')}</small></td><td>${a.montant ? F(a.montant) : '—'}</td><td><span class="pl-ast a-${a.statut}">${AML_ST[a.statut]}</span></td><td><button class="pl-mini" data-aml="${esc(a.id)}">Examiner</button></td></tr>`), 'Aucune alerte : les règles tournent à chaque commande et à chaque vérification d’identité.')
+      : t === 'kyc' ? table(['Sujet', 'Profil', 'Niveau', 'Statut', 'Pièce', 'Validité', 'PPE', 'Criblage', 'Risque', ''], C.kyc.filter((k) => match(k.nom, k.tel, k.pieceType, k.statut)).map((k) => `<tr><td><b>${esc(k.nom || '—')}</b><small class="pl-muted"> ${esc(k.tel)}</small></td><td>${esc(RL[k.profil] || k.profil)}</td><td>N${k.niveau}</td><td>${kst(k.statut)}</td><td>${esc(k.pieceType || '—')}${k.pieceNum ? `<small class="pl-muted"> ${esc(k.pieceNum)}</small>` : ''}</td><td>${k.expiration ? `<span class="${k.expiree ? 'pl-warn' : ''}">${dJ(k.expiration)}</span>` : '—'}</td><td>${k.ppe && k.ppe !== 'Non' ? `<span class="pl-warn">${esc(k.ppe)}</span>` : esc(k.ppe || '—')}</td><td>${k.criblage.length ? (k.fauxPositif ? '<span class="pl-muted">Levé</span>' : '<span class="pl-warn">⚠ Correspondance</span>') : '<span class="pl-ok">RAS</span>'}</td><td>${risk(k.risqueNiveau, k.risque)}</td><td><button class="pl-mini" data-kycx="${esc(k.sujet)}">Examiner</button></td></tr>`), 'Aucune identité reçue pour l’instant.')
+      : t === 'decl' ? table(['Référence', 'Date', 'Sujet', 'Montant', 'Préparée par', ''], C.declarations.map((x) => `<tr><td><b>${esc(x.id)}</b></td><td>${dt(x.at)}</td><td>${esc(x.nom || x.sujet || '—')}</td><td>${x.montant ? F(x.montant) : '—'}</td><td>${esc(x.par)}</td><td>${x.contenu ? `<button class="pl-mini" data-decl="${esc(x.id)}">Télécharger</button>` : ''}</td></tr>`), 'Aucune déclaration de soupçon.')
+      : `<div class="pl-rules">${C.regles.map((r) => `<div class="pl-rule"><b>${esc(r.id)} · ${esc(r.label)}</b>${grav(r.gravite)}<p>${esc(r.detail)}</p></div>`).join('')}</div>
+        <p class="pl-muted pl-small">Seuils réglables sur le serveur (variables AML_… et KYC_… du fichier .env). Listes de sanctions : backend/sanctions.json, à remplacer par les listes officielles. Conservation des dossiers : 10 ans.</p>`;
+    return `<div class="pl-head"><h1>Conformité · KYC et AML</h1><p>Identités des utilisateurs, surveillance anti-blanchiment et déclarations de soupçon, en direct.</p></div>
+      <div class="pl-kpis">
+        ${can('aml.lire') ? kpi('Alertes à traiter', openA.length, `${openA.filter((a) => a.gravite === 'elevee').length} de gravité élevée`, openA.length ? 'alert' : '') : ''}
+        ${kpi('Identités à vérifier', toCheck.length, `${C.kyc.filter((k) => k.statut === 'verifie').length} vérifiées`, toCheck.length ? 'warn' : '')}
+        ${kpi('Risque élevé', C.kyc.filter((k) => k.risqueNiveau === 'eleve').length, `${C.kyc.filter((k) => k.statut === 'suspendu').length} compte(s) suspendu(s)`)}
+        ${can('aml.lire') ? kpi('Déclarations', C.declarations.length, 'préparées pour la CENTIF') : ''}
+      </div>
+      <p class="pl-secret">🔒 Interdiction d’informer : ne jamais dire à la personne qu’une alerte ou une déclaration la concerne. Une suspension lui envoie seulement « vérification de sécurité ».</p>
+      ${tabs('c', tabsList)}<section class="pl-card">${body}</section>`;
+  };
+  function kycBlock(k) {
+    if (!k) return '<p class="pl-muted">Aucune vérification d’identité reçue pour ce sujet.</p>';
+    const f = Object.entries(k.fichiers || {});
+    return `<dl class="pl-info"><dt>Nom</dt><dd>${esc(k.nom || '—')}</dd><dt>Téléphone</dt><dd>${esc(k.tel)}</dd><dt>Profil</dt><dd>${esc(RL[k.profil] || k.profil)}</dd><dt>Niveau</dt><dd>N${k.niveau} · ${kst(k.statut)}</dd>
+      <dt>Naissance</dt><dd>${dJ(k.naissance)}</dd><dt>Nationalité</dt><dd>${esc(k.nationalite || '—')}</dd><dt>Pièce</dt><dd>${esc(k.pieceType || '—')} ${esc(k.pieceNum || '')}</dd>
+      <dt>Validité</dt><dd>${k.expiration ? `<span class="${k.expiree ? 'pl-warn' : ''}">${dJ(k.expiration)}${k.expiree ? ' · expirée' : ''}</span>` : '—'}</dd>
+      <dt>PPE</dt><dd>${esc(k.ppe || '—')}${k.ppeFonction ? ' · ' + esc(k.ppeFonction) : ''}</dd>${k.fonds ? `<dt>Origine des fonds</dt><dd>${esc(k.fonds)}</dd>` : ''}
+      <dt>Consigne selfie</dt><dd>${esc(k.geste || '—')}</dd><dt>Risque</dt><dd>${risk(k.risqueNiveau, k.risque)}</dd><dt>Reçu</dt><dd>${dt(k.soumisAt)}</dd>
+      ${k.verifieAt ? `<dt>Décision</dt><dd>${dt(k.verifieAt)} · ${esc(k.verifiePar)}${k.motif ? ' · ' + esc(k.motif) : ''}</dd>` : ''}</dl>
+      ${f.length ? `<div class="pl-files">${f.map(([n, u]) => `<figure class="pl-file"><img src="${u}" alt="${esc(n)}" data-zoom><figcaption>${n === 'selfie' ? 'Selfie (consigne ci-dessus)' : 'Pièce d’identité'}</figcaption></figure>`).join('')}</div>` : '<p class="pl-muted">Photos non transmises (relais injoignable au moment de l’envoi).</p>'}
+      ${k.criblage.length ? `<div class="pl-screen${k.fauxPositif ? ' ok' : ''}"><b>${k.fauxPositif ? 'Correspondance levée (faux positif)' : '⚠ Correspondance sur une liste de sanctions'}</b>${k.criblage.map((h) => `<span>${esc(h.nom)} · ${esc(h.source)}${h.reference ? ' · ' + esc(h.reference) : ''}</span>`).join('')}</div>` : '<div class="pl-screen ok"><b>Criblage : aucune correspondance</b><span>Listes de sanctions consultées automatiquement.</span></div>'}`;
+  }
+  async function confDecide(body, ok) {
+    const r = await PL.decide(Object.assign({ operator: operator() }, body));
+    if (!r.ok) { toast(`Refusé : ${r.error || 'erreur'}`, 'warn'); return false; }
+    toast(ok, r.queued ? 'warn' : 'ok'); PL.refresh(); return r;
+  }
+  function openKycHq(sujet) {
+    const k = conf().kyc.find((x) => x.sujet === sujet); if (!k) return;
+    const canV = can('kyc.verifier', k.profil), canA = can('aml.traiter'), open = ['en_verification', 'refuse', 'non_commence'].includes(k.statut);
+    const alerts = conf().alertes.filter((a) => a.sujet === k.sujet);
+    modal(`<header class="pl-m-head"><span class="pl-badge p-${k.profil}">${RL[k.profil]}</span><h2>${esc(k.nom || k.tel)}</h2>${kst(k.statut)}<button class="pl-x" data-close aria-label="Fermer">×</button></header>
+      <div class="pl-m-body">${kycBlock(k)}
+        ${alerts.length ? `<h3>Alertes liées</h3><ul class="pl-alist">${alerts.map((a) => `<li>${grav(a.gravite)} <b>${esc(a.regle)}</b> ${esc(a.regleLabel)} · ${esc(a.detail || '')} <span class="pl-ast a-${a.statut}">${AML_ST[a.statut]}</span></li>`).join('')}</ul>` : ''}
+        ${open && canV ? `<h3>Contrôles</h3><div class="pl-checks">${[['piece', 'Pièce lisible, authentique et au même nom'], ['selfie', 'Selfie : même personne que la pièce, consigne respectée'], ['criblage', 'Criblage consulté (sanctions, PPE)']].map(([c, l]) => `<label><input type="checkbox" data-kc="${c}"><span>${l}</span></label>`).join('')}</div>
+          ${['grossiste', 'boutiquier'].includes(k.profil) ? '<label class="pl-inline"><input type="checkbox" data-n3><span>Entreprise vérifiée aussi (registre du commerce contrôlé) : niveau 3</span></label>' : ''}` : ''}
+        ${(open && canV) || canA ? '<label class="pl-reason"><span>Motif (refus : envoyé à la personne · suspension ou levée de doute : interne)</span><textarea rows="2"></textarea></label>' : ''}
+      </div>
+      <footer class="pl-m-foot">
+        ${canA && k.criblage.length && !k.fauxPositif ? '<button class="pl-btn ghost" data-k="kyc_faux_positif">Lever la correspondance</button>' : ''}
+        ${canA ? (k.statut === 'suspendu' ? '<button class="pl-btn ghost" data-k="reactiver">Réactiver le compte</button>' : '<button class="pl-btn danger" data-k="suspendre">Suspendre le compte</button>') : ''}
+        ${open && canV ? '<button class="pl-btn ghost" data-k="kyc_refuser">Refuser</button><button class="pl-btn" data-k="kyc_valider">Valider l’identité</button>' : ''}
+        ${!canV && !canA ? '<span class="pl-muted">🔒 Consultation seulement avec ton rôle.</span>' : ''}</footer>`, (m) => {
+      m.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-k]'); if (!b) return;
+        const action = b.dataset.k, reason = (m.querySelector('.pl-reason textarea') || {}).value || '';
+        const checks = Object.fromEntries([...m.querySelectorAll('[data-kc]')].map((x) => [x.dataset.kc, x.checked]));
+        const n3 = m.querySelector('[data-n3]');
+        b.disabled = true;
+        const ok = await confDecide({ target: k.sujet, role: k.profil, action, reason, checks, niveau: n3 && n3.checked ? 3 : 2 }, { kyc_valider: 'Identité validée : la personne est prévenue.', kyc_refuser: 'Refus envoyé avec le motif.', suspendre: 'Compte suspendu (message neutre envoyé).', reactiver: 'Compte réactivé.', kyc_faux_positif: 'Correspondance levée et tracée.' }[action]);
+        b.disabled = false; if (ok) closeModal();
+      });
+    });
+  }
+  function openAlerte(id) {
+    const a = conf().alertes.find((x) => x.id === id); if (!a) return;
+    const k = conf().kyc.find((x) => x.sujet === a.sujet), done = a.statut === 'classee' || a.statut === 'declaree';
+    const linked = a.refs.length ? db().commandes.filter((c) => a.refs.includes(c.id)) : [];
+    modal(`<header class="pl-m-head">${grav(a.gravite)}<h2>${esc(a.regle)} · ${esc(a.regleLabel)}</h2><span class="pl-ast a-${a.statut}">${AML_ST[a.statut]}</span><button class="pl-x" data-close aria-label="Fermer">×</button></header>
+      <div class="pl-m-body">
+        <p class="pl-secret">🔒 Confidentiel : ne pas informer la personne concernée.</p>
+        <dl class="pl-info"><dt>Détectée</dt><dd>${dt(a.at)}</dd><dt>Sujet</dt><dd>${esc(a.nom || '—')} ${esc(a.sujet || '')}</dd><dt>Montant</dt><dd>${a.montant ? F(a.montant) : '—'}</dd><dt>Détail</dt><dd>${esc(a.detail || '')}</dd>${a.refs.length ? `<dt>Références</dt><dd>${a.refs.map(esc).join(', ')}</dd>` : ''}${a.traitePar ? `<dt>Traitée par</dt><dd>${esc(a.traitePar)}${a.motif ? ' · ' + esc(a.motif) : ''}</dd>` : ''}</dl>
+        ${linked.length ? `<h3>Commandes liées</h3>${ordersTable(linked)}` : ''}
+        <h3>Identité du sujet</h3>${kycBlock(k)}
+        ${done ? '' : '<label class="pl-reason"><span>Analyse (obligatoire pour classer ou déclarer)</span><textarea rows="3" placeholder="Ex. : client connu, achats groupés pour une cérémonie, justificatif reçu par téléphone."></textarea></label>'}
+      </div>
+      <footer class="pl-m-foot">${done ? '<span class="pl-muted">Alerte traitée. Voir le journal d’audit.</span>' : `
+        ${k && can('aml.traiter') && k.statut !== 'suspendu' ? '<button class="pl-btn danger" data-a="suspendre">Suspendre le compte</button>' : ''}
+        ${a.statut === 'ouverte' && can('aml.traiter') ? '<button class="pl-btn ghost" data-a="aml_examiner">Mettre en examen</button>' : ''}
+        ${can('aml.traiter') ? '<button class="pl-btn ghost" data-a="aml_classer">Classer sans suite</button>' : ''}
+        ${can('aml.declarer') ? '<button class="pl-btn dark" data-a="aml_declarer">Préparer une déclaration de soupçon</button>' : ''}`}</footer>`, (m) => {
+      m.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-a]'); if (!b) return;
+        const action = b.dataset.a, reason = (m.querySelector('.pl-reason textarea') || {}).value || '';
+        if (action === 'aml_declarer' && !confirm('Préparer la déclaration de soupçon ? Elle sera enregistrée définitivement et l’alerte sera close.')) return;
+        b.disabled = true;
+        const r = await confDecide(action === 'suspendre' ? { target: a.sujet, role: a.profil, action, reason: reason || `Alerte ${a.id} (${a.regle})` } : { target: a.id, action, reason }, { aml_examiner: 'Alerte mise en examen.', aml_classer: 'Alerte classée, analyse tracée.', aml_declarer: 'Déclaration de soupçon préparée : à télécharger dans l’onglet Déclarations.', suspendre: 'Compte suspendu (message neutre envoyé).' }[action]);
+        b.disabled = false; if (r) closeModal();
+      });
+    });
+  }
+  function downloadDecl(id) {
+    const x = conf().declarations.find((d) => d.id === id); if (!x || !x.contenu) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(x.contenu, null, 2)], { type: 'application/json' }));
+    a.download = `${x.id}.json`; a.click();
+  }
+
   /* ---------- Modale d'inspection d'un dossier ---------- */
   const CHECKS = {
     grossiste: (d) => [d.rccm ? ['rccm', 'Registre du commerce contrôlé (numéro et copie)'] : ['loc', 'Localisation vérifiée (adresse et position)'], ['id', 'Pièce d’identité du responsable conforme']],
@@ -256,6 +368,11 @@
       return `<figure class="pl-file${isVid ? ' vid' : ''}">${media}<figcaption>${esc(label)}${isVid && d.videoDuree && d.videoDuree < 5 ? ' · <span class="pl-warn">trop courte : demander un tour complet</span>' : ''}</figcaption></figure>`;
     }).join('')}</div>`;
   }
+  // ligne « Identité (KYC) » dans la fiche d'un dossier
+  function kycLine(d) {
+    const tel = String(d.tel || '').replace(/\D/g, ''), k = conf().kyc.find((x) => x.profil === d.profil && x.tel.replace(/\D/g, '') === tel);
+    return k ? `<div class="pl-kycline"><b>Identité (KYC)</b><span>N${k.niveau} · ${kst(k.statut)} · risque ${risk(k.risqueNiveau)}${k.criblage.length && !k.fauxPositif ? ' · <span class="pl-warn">⚠ criblage</span>' : ''}</span><button class="pl-mini" data-kycx="${esc(k.sujet)}">Ouvrir</button></div>` : '';
+  }
   function openDossier(id) {
     const d = db().dossiers.find((x) => x.id === id); if (!d) return;
     const queue = pending(d.profil).sort((a, b) => a.at - b.at), pos = queue.indexOf(d), next = queue[pos + 1] || queue.find((x) => x !== d);
@@ -270,6 +387,7 @@
       <div class="pl-m-body">
         <dl class="pl-info">${info.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>Reçu</dt><dd>${new Date(d.at).toLocaleString('fr-FR')} ${src(d.source)}</dd>${d.profil === 'menage' ? `<dt>OTP téléphone</dt><dd>${d.otp ? '<span class="pl-ok">Validé ✓ · connexion par code SMS, sans mot de passe</span>' : '<span class="pl-warn">Non validé</span>'}</dd>` : ''}</dl>
         ${d.profil === 'menage' ? menVerifHtml(d) : ''}
+        ${kycLine(d)}
         ${map}${rccm}${fileTiles(d)}${arts}
         ${checks.length ? `<h3>Contrôles</h3><div class="pl-checks">${checks.map(([k, l]) => `<label><input type="checkbox" data-check="${k}" ${d.checks[k] || (k === 'rccm' && d.rccmVerifie) ? 'checked' : ''} ${decided ? 'disabled' : ''}><span>${l}</span></label>`).join('')}</div>` : ''}
         ${decided ? '' : `<label class="pl-reason"><span>Motif ou message (refus, pièce demandée)</span><textarea rows="2" placeholder="Ex. : la photo de la devanture est floue, merci d’en envoyer une nouvelle."></textarea></label>`}
@@ -391,7 +509,7 @@
   function counts() {
     document.querySelectorAll('.pl-nav a').forEach((a) => {
       const v = VIEWS.find((x) => x.id === a.dataset.view), b = a.querySelector('.pl-count');
-      const n = v.profil ? pending(v.profil).length : v.id === 'overview' ? pending().length : 0;
+      const n = v.profil ? pending(v.profil).length : v.id === 'overview' ? pending().length : v.id === 'conformite' && backend() ? confCount() : 0;
       const was = b.textContent; b.hidden = !n || v.profil === 'menage'; b.textContent = n;
       if (n && was && was !== String(n)) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
       a.classList.toggle('on', v.id === view); a.setAttribute('aria-current', v.id === view ? 'page' : 'false');
@@ -431,6 +549,9 @@
       const ty = t.closest('[data-type]'); if (ty) { typeFilter = ty.dataset.type; render(); return; }
       const mf = t.closest('[data-mode-f]'); if (mf) { modeFilter = mf.dataset.modeF; render(); return; }
       const o = t.closest('[data-open]'); if (o) { openDossier(o.dataset.open); return; }
+      const am = t.closest('[data-aml]'); if (am) { openAlerte(am.dataset.aml); return; }
+      const kx = t.closest('[data-kycx]'); if (kx) { openKycHq(kx.dataset.kycx); return; }
+      const dc = t.closest('[data-decl]'); if (dc) { downloadDecl(dc.dataset.decl); return; }
       if (t.closest('[data-close]')) { closeModal(); return; }
       if (t.closest('[data-pause]')) { paused = !paused; missed = 0; render(); return; }
       if (t.closest('[data-install]')) { PL.pwa.install().then((ok) => ok && toast('HQ est installé sur cet appareil.', 'ok')); return; }
@@ -464,6 +585,7 @@
       if (ev.source === 'app' && Date.now() - BOOT > 3000 && ['inscription', 'rupture'].includes(ev.type)) toast(`${ev.title} · ${ev.text}`, 'live');
     });
     PL.on('change', soon);
+    PL.on('aml', (x) => { if (x.kind === 'alerte' && can('aml.lire')) toast(`Conformité : ${x.ids.length} nouvelle${x.ids.length > 1 ? 's' : ''} alerte${x.ids.length > 1 ? 's' : ''} AML`, 'live'); });
     PL.on('link', (s) => { paintLink(s); soon(); });
     PL.on('pwa', paintPwa);
     PL.on('outbox-sent', (n) => toast(`${n} décision${n > 1 ? 's' : ''} en attente envoyée${n > 1 ? 's' : ''} à l’application.`, 'ok'));

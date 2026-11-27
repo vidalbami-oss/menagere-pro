@@ -80,6 +80,7 @@
     if (type === 'app-event') { if (data.seq) seq = Math.max(seq, data.seq); PL.feedServer(data); soon(); }
     else if (type === 'decision') { if (data.operator !== (PL.me && PL.me.nom)) PL.emit('remote-decision', data); soon(); }
     else if (type === 'audit') PL.pushAudit(data);
+    else if (type === 'aml') { PL.emit('aml', data); soon(); }
     else if (type === 'presence') { state.app = data.app; PL.emit('link', state); }
     else if (type === 'hello') { retry = 0; set('live'); flushOutbox(); }
   }
@@ -89,7 +90,7 @@
     async sse() {
       const t = await ticket(); if (!t) throw new Error('ticket');
       const es = new EventSource(`${base}/api/stream?ticket=${encodeURIComponent(t)}&after=${seq}`);
-      ['hello', 'app-event', 'decision', 'audit', 'presence'].forEach((ty) => es.addEventListener(ty, (e) => { try { onMessage(ty, JSON.parse(e.data)); } catch (_) {} }));
+      ['hello', 'app-event', 'decision', 'audit', 'presence', 'aml'].forEach((ty) => es.addEventListener(ty, (e) => { try { onMessage(ty, JSON.parse(e.data)); } catch (_) {} }));
       // le ticket est à usage unique : en cas d'erreur, on ferme et on reconnecte avec un nouveau ticket
       es.onerror = () => { es.close(); lost(); };
       return () => es.close();

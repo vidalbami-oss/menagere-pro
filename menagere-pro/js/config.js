@@ -2,6 +2,12 @@
    DiddiSend : laisser baseUrl vide = mode simulation.
    En production, pointer baseUrl vers un proxy serveur qui ajoute la clé d'API (ne pas mettre la clé ici). */
 window.MP_CONFIG = {
+  /* Vérification d'identité (KYC) : plafonds en francs CFA par niveau (1 téléphone, 2 identité, 3 entreprise).
+     Garder les mêmes valeurs que HQ (variables KYC_N1_COMMANDE, KYC_N1_MOIS, KYC_N2_…). */
+  kyc: {
+    plafonds: { 1: { commande: 150000, mois: 500000 }, 2: { commande: 1000000, mois: 3000000 }, 3: { commande: 5000000, mois: 15000000 } },
+    versements: { 1: 0, 2: 5000000, 3: 25000000 }, // professionnels : versements de gains par mois
+  },
   diddisend: {
     baseUrl: '',
     apiKey: '',

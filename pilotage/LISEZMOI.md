@@ -2,6 +2,8 @@
 
 HQ est la tour de contrôle interne de l'équipe : une PWA installable, séparée de l'application Ménagère Pro et connectée à elle en temps réel. Elle ne doit jamais être exposée au public.
 
+La conformité est décrite dans [KYC-AML.md](KYC-AML.md) : vérification d'identité, règles anti-blanchiment, déclarations de soupçon et rôle « Conformité ».
+
 ## Lancer
 
 ```

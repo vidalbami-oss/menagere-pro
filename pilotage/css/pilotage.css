@@ -273,3 +273,25 @@ a.pl-kpi { transition: transform .15s, border-color .15s; } a.pl-kpi:hover { bor
 .pl-file video { width: 100%; height: 160px; display: block; background: #000; }
 .pl-m-foot .pl-muted { margin-right: auto; }
 @media (prefers-reduced-motion: reduce) { .a-sonne .pl-acc-st, .pl-login-card { animation: none !important; } }
+/* ---------- Conformité (KYC · AML) ---------- */
+.pl-grav, .pl-risk, .pl-kst, .pl-ast { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #eef2ef; white-space: nowrap; }
+.pl-grav.g-elevee, .pl-risk.r-eleve { background: #fde4e1; color: var(--rouge); }
+.pl-grav.g-moyenne, .pl-risk.r-moyen { background: #fff2dc; color: var(--ambre); }
+.pl-grav.g-faible, .pl-risk.r-faible { background: var(--vert-pale); color: var(--vert-profond); }
+.pl-kst.k-en_verification { background: #fff2dc; color: var(--ambre); }
+.pl-kst.k-verifie { background: var(--vert-pale); color: var(--vert-profond); }
+.pl-kst.k-refuse, .pl-kst.k-suspendu { background: #fde4e1; color: var(--rouge); }
+.pl-ast.a-ouverte { background: #fde4e1; color: var(--rouge); }
+.pl-ast.a-en_examen { background: #fff2dc; color: var(--ambre); }
+.pl-ast.a-classee { background: #eef2ef; color: var(--gris); }
+.pl-ast.a-declaree { background: var(--nuit); color: #fff; }
+.pl-secret { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff7e8; border: 1px solid #f3dcae; color: #6d4a00; font-size: 13px; }
+.pl-screen { display: flex; flex-direction: column; gap: 3px; margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: #fde4e1; color: var(--rouge); font-size: 13px; }
+.pl-screen.ok { background: var(--vert-pale); color: var(--vert-profond); }
+.pl-rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.pl-rule { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--bord); border-radius: 12px; background: #fff; }
+.pl-rule p { color: var(--gris); font-size: 13px; }
+.pl-small { margin-top: 12px; font-size: 12.5px; }
+.pl-alist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.pl-kycline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--fond); border: 1px solid var(--bord); }
+.pl-kycline .pl-mini { margin-left: auto; }

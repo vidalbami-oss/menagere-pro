@@ -1,8 +1,8 @@
 /* Synchronisation avec le centre de pilotage interne (application web séparée, dossier ../pilotage).
    Invisible pour les utilisateurs : aucune interface, aucune mention à l'écran.
-   Publie : inscriptions (dossiers), commandes, notifications (dont articles finis), messages du chat anonyme,
+   Publie : inscriptions (dossiers), vérifications d'identité (KYC, envoyées par js/kyc.js), commandes, notifications (dont articles finis), messages du chat anonyme,
             listes magiques (texte, mode utilisé, photo jointe), changements de profil.
-   Reçoit : décisions des opérateurs (dossier validé, refusé, pièces demandées) → notification dans l'app ;
+   Reçoit : décisions des opérateurs (dossier validé, refusé, pièces demandées ; identité vérifiée ou à refaire) → notification ;
             une boutique validée accède alors à ses grossistes.
    Adresse du relais : MP_CONFIG.pilotage.endpoint ; vide = automatique en développement local
    (http://localhost:5180), désactivé ailleurs. Sans relais joignable, rien n'est bloqué : les envois échouent en silence.
@@ -85,6 +85,8 @@
   function apply(d) {
     const r = ROLE_OF[d.role] || d.role;
     if (!MP.notif || !r) return;
+    // identité (KYC) : niveau validé, à refaire, suspension (message neutre), réactivation
+    if (['kyc', 'kyc_refus', 'suspendre', 'reactiver'].includes(d.action)) { if (MP.kyc) MP.kyc.apply(r, d); return; }
     if (d.action === 'valider') {
       if (r === 'boutique' || r === 'grossiste' || r === 'livreur' || r === 'preparateur') MP.store.setRegistered(r); // la boutique validée voit ses grossistes
       MP.notif.notify(r, 'validee', 'Ton dossier est validé', 'Bienvenue ! Ton compte est maintenant actif.');

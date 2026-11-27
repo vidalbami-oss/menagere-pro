@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const { all, get, run, tx, json } = require('./db');
 const { signedFileUrl, inScope } = require('./security');
+const aml = require('./aml');
 
 const s = (v, n = 200) => (v == null ? null : String(v).slice(0, n));
 const int = (v) => { const n = Math.round(+String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return Number.isFinite(n) ? n : 0; };
@@ -27,6 +28,8 @@ const TYPES = {
   dispo: (d) => !!d.boutique && !!d.article && ['rayon', 'faible', 'epuise'].includes(d.statut),
   lot: (d) => !!d.grossiste && !!d.nom,
   session: () => true,
+  // vérification d'identité (KYC) envoyée depuis l'application
+  kyc: (d) => PROFILS.includes(d.profil) && digits(d.tel).length >= 8,
   // sonnerie des commandes : sonne → acceptee | coupee | sans_reponse
   sonnerie: (d) => ['grossiste', 'boutique', 'preparateur', 'livreur'].includes(d.role) && !!d.commande && ['sonne', 'acceptee', 'coupee', 'sans_reponse'].includes(d.statut),
 };
@@ -47,6 +50,7 @@ function receive(e, source) {
     if (!r.changes) return { ok: true, duplicate: true };
     ev.seq = Number(r.lastInsertRowid);
     project(ev);
+    ev.amlAlertes = aml.evaluate(ev); // règles anti-blanchiment, dans la même transaction
     return { ok: true, event: ev };
   });
 }
@@ -81,8 +85,11 @@ function project(ev) {
       } else if (p === 'preparateur') run('INSERT OR REPLACE INTO preparateurs (dossier_id, marche, experience) VALUES (?,?,?)', id, s(x.marche, 80), s(x.experience, 40));
       else if (p === 'livreur') run('INSERT OR REPLACE INTO livreurs (dossier_id, vehicule, immatriculation, permis, video_file_id, video_duree_s) VALUES (?,?,?,?,?,?)', id, ['Moto', 'Scooter', 'Vélo'].includes(x.vehicule) ? x.vehicule : null, s(x.immat, 30), s(x.permis, 40), s(ids.video_moto, 40) || null, d.videoDuree ? +d.videoDuree : null);
       ev.dossier = id;
+      // identité du professionnel (étape « Identité » de l'inscription) → KYC + criblage
+      if (x.pieceNum || x.pieceType) ev.kyc = aml.upsertKyc({ profil: p, tel: x.tel, nom: p === 'grossiste' ? x.responsable : p === 'boutiquier' ? x.gerant : [x.prenom, x.nom].filter(Boolean).join(' '), naissance: x.naissance, nationalite: x.nationalite, pieceType: x.pieceType, pieceNum: x.pieceNum, expiration: x.expiration, ppe: x.ppe, ppeFonction: x.ppeFonction, fonds: x.fonds, geste: x.geste, consentement: !!x.consentKyc, fichiersIds: { piece: ids.id_doc || ids.id_recto, selfie: ids.selfie } }, at, { dossier: id, raison: x.raison || x.boutique });
       break;
     }
+    case 'kyc': ev.kyc = aml.upsertKyc(d, at, { dossier: d.profil === 'menage' ? 'MEN-' + digits(d.tel) : null }); break;
     case 'profil_menage': ev.dossier = menage(d, at); break;
     case 'commande':
       run(`INSERT INTO commandes (id, client, quartier, montant, statut, articles, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)
@@ -168,6 +175,7 @@ function describe(ev) {
     case 'prix': return ['Prix modifié', `${d.boutique} · ${d.article} : ${d.avant ?? '?'} F → ${d.apres} F`, 'boutique'];
     case 'dispo': return ['Disponibilité mise à jour', `${d.boutique} · ${d.article}`, 'boutique'];
     case 'lot': return ['Lot mis à jour', `${d.grossiste} · ${d.nom} · stock ${d.stock}`, 'grossiste'];
+    case 'kyc': return ['Vérification d’identité reçue', `${RL[d.profil] || d.profil} · ${d.nom || ''}`, d.profil];
     case 'session': return ['Connexion à l’application', `Profil : ${RL[d.role] || 'accueil'}`, d.role];
     case 'sonnerie': return ['Accusé de réception', `${RL[d.role] || d.role} · commande ${d.commande} · ${ACC_L[d.statut]}${d.delaiS != null && (d.statut === 'acceptee' || d.statut === 'coupee') ? ` en ${Math.round(d.delaiS)} s` : d.statut === 'sans_reponse' && d.delaiS ? ` après ${Math.round(d.delaiS)} s` : ''}`, d.role];
     default: return [ev.type, '', ev.role];
@@ -177,7 +185,7 @@ function describe(ev) {
 /* Visibilité d'un événement pour un opérateur (périmètre « espaces ») */
 function eventProfil(ev) {
   const d = ev.data || {};
-  if (ev.type === 'inscription') return d.profil;
+  if (ev.type === 'inscription' || ev.type === 'kyc') return d.profil;
   if (['profil_menage', 'liste_magique', 'liste_photo', 'commande'].includes(ev.type)) return 'menage';
   if (ev.type === 'prix' || ev.type === 'dispo') return 'boutiquier';
   if (ev.type === 'lot') return 'grossiste';
@@ -231,7 +239,16 @@ function state(op) {
     feed: evs.map((e) => { const [title, text, role] = describe(e); return { id: e.id, type: e.type === 'profil_menage' ? 'profil' : e.type, role, title, text, at: e.at, source: 'app', ref: e.dossier }; }),
   };
 }
-const row = (r) => ({ seq: r.seq, id: r.id, type: r.type, role: r.role, source: r.source, at: r.at, data: json(r.data, {}) });
+/* Données d'identité (KYC) retirées du flux général : seules les vues Conformité les affichent */
+const KYC_FIELDS = ['naissance', 'nationalite', 'pieceType', 'pieceNum', 'expiration', 'ppe', 'ppeFonction', 'fonds', 'geste', 'consentKyc', 'consentement'];
+function redact(ev) {
+  if (ev.type !== 'kyc' && ev.type !== 'inscription') return ev;
+  const d = JSON.parse(JSON.stringify(ev.data || {}));
+  const strip = (o) => { if (o && typeof o === 'object') KYC_FIELDS.forEach((k) => { if (k in o) o[k] = '•••'; }); };
+  strip(d); strip(d.data);
+  return Object.assign({}, ev, { data: d });
+}
+const row = (r) => redact({ seq: r.seq, id: r.id, type: r.type, role: r.role, source: r.source, at: r.at, data: json(r.data, {}) });
 const since = (seq, limit = 500) => all('SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?', +seq || 0, limit).map(row);
 
-module.exports = { receive, validate, describe, state, since, visible, eventProfil, TYPES, ROLE_PROFIL, fmtTel };
+module.exports = { redact, receive, validate, describe, state, since, visible, eventProfil, TYPES, ROLE_PROFIL, fmtTel };

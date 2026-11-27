@@ -33,13 +33,13 @@
   /* ---------- Définition des parcours ---------- */
   const FLOWS = {
     menage: { title: 'Inscription Ménage', lead: 'Deux étapes, sans mot de passe.', steps: ['identite', 'otp'] },
-    grossiste: { title: 'Inscription Grossiste', lead: 'Ton dossier est vérifié par notre équipe.', steps: ['confirmer', 'entreprise', 'documents', 'recap'] },
-    boutiquier: { title: 'Inscription Boutiquier', lead: 'Ta boutique, tes articles, tes prix.', steps: ['boutique', 'articles', 'recap'] },
-    preparateur: { title: 'Inscription Préparateur', lead: 'Envoie ton dossier, on l’étudie.', steps: ['infos', 'pieces', 'recap'] },
-    livreur: { title: 'Inscription Livreur', lead: 'Filme ta moto et envoie tes papiers.', steps: ['infos', 'moto', 'recap'] },
+    grossiste: { title: 'Inscription Grossiste', lead: 'Ton dossier est vérifié par notre équipe.', steps: ['confirmer', 'entreprise', 'documents', 'kyc', 'recap'] },
+    boutiquier: { title: 'Inscription Boutiquier', lead: 'Ta boutique, tes articles, tes prix.', steps: ['boutique', 'articles', 'kyc', 'recap'] },
+    preparateur: { title: 'Inscription Préparateur', lead: 'Envoie ton dossier, on l’étudie.', steps: ['infos', 'pieces', 'kyc', 'recap'] },
+    livreur: { title: 'Inscription Livreur', lead: 'Filme ta moto et envoie tes papiers.', steps: ['infos', 'moto', 'kyc', 'recap'] },
   };
   const VILLES = ['Abidjan', 'Bouaké', 'Yamoussoukro', 'San-Pédro', 'Daloa', 'Korhogo', 'Man', 'Grand-Bassam', 'Gagnoa', 'Abengourou', 'Autre ville'];
-  const STEP_NAMES = { identite: 'Toi', otp: 'Code SMS', confirmer: 'Profil', entreprise: 'Entreprise', documents: 'Documents', recap: 'Envoi', boutique: 'Boutique', articles: 'Articles', infos: 'Informations', pieces: 'Pièces', moto: 'Moto' };
+  const STEP_NAMES = { identite: 'Toi', otp: 'Code SMS', confirmer: 'Profil', entreprise: 'Entreprise', documents: 'Documents', recap: 'Envoi', boutique: 'Boutique', articles: 'Articles', infos: 'Informations', pieces: 'Pièces', moto: 'Moto', kyc: 'Identité' };
 
   let S = null; // état courant : { id, step, data, files, otp, root }
 
@@ -202,6 +202,24 @@
       ${upload('permis_doc', 'Permis de conduire', { kind: 'doc', optional: S.data.vehicule === 'Vélo', small: true })}
       ${upload('carte_grise', 'Carte grise', { kind: 'doc', optional: S.data.vehicule === 'Vélo', small: true })}
       ${upload('id_doc', 'Pièce d’identité', { kind: 'doc', small: true })}`,
+    /* Identité (KYC, lutte contre le blanchiment) : obligatoire pour les professionnels avant tout versement */
+    kyc: () => {
+      const K = MP.kyc || {};
+      const G = K.GESTES || ['tiens ta pièce d’identité à côté de ton visage'];
+      if (!S.data.geste) { S.data.geste = G[Math.floor(Math.random() * G.length)]; save(); }
+      const selfieHere = S.id !== 'preparateur'; // le préparateur a déjà envoyé son selfie à l'étape « Pièces »
+      return `<h2 class="ins-h">Vérification d’identité</h2>
+        <p class="ins-kyc-note">🔒 Obligatoire pour recevoir tes paiements (règles contre le blanchiment d’argent). Seule l’équipe de vérification voit ces informations.</p>
+        <div class="ins-two">${input('naissance', 'Date de naissance', { type: 'date' })}${select('nationalite', 'Nationalité', K.NATIONALITES || ['Ivoirienne', 'Autre'])}</div>
+        ${chips('pieceType', 'Ta pièce d’identité', K.PIECES || ['CNI', 'Passeport', 'Carte consulaire'])}
+        <div class="ins-two">${input('pieceNum', 'Numéro de la pièce', { ph: 'CI 0012 3456 78' })}${input('expiration', 'Valable jusqu’au', { type: 'date' })}</div>
+        ${S.id === 'boutiquier' ? upload('id_doc', 'Photo de la pièce d’identité du gérant', { kind: 'doc', hint: 'Posée à plat, les 4 coins visibles.' }) : ''}
+        ${selfieHere ? upload('selfie', 'Selfie de vérification', { kind: 'image', capture: 'user', hint: `Consigne : ${S.data.geste}. Visage bien visible.` }) : ''}
+        ${chips('ppe', 'Toi ou un proche, exercez-vous une fonction publique importante ?', ['Non', 'Oui, moi', 'Oui, un proche'])}
+        ${S.data.ppe && S.data.ppe !== 'Non' ? input('ppeFonction', 'Quelle fonction ?', { ph: 'Maire, député, directeur d’une société publique…' }) : ''}
+        ${S.id === 'grossiste' || S.id === 'boutiquier' ? select('fonds', 'Origine principale de ton argent', K.FONDS || ['Revenus de mon commerce', 'Autre']) : ''}
+        <div class="ins-field" data-f="consentKyc"><label class="ins-check"><input type="checkbox" name="consentKyc" ${S.data.consentKyc ? 'checked' : ''}><span>J’accepte que Ménagère Pro vérifie mon identité et conserve ces informations le temps exigé par la réglementation.</span></label><p class="ins-err" aria-live="polite"></p></div>`;
+    },
     recap: () => {
       const rows = recapRows().map(([k, val]) => `<div class="ins-rc-row"><span>${esc(k)}</span><b>${val}</b></div>`).join('');
       const files = Object.entries(S.files).map(([k, f]) => `<span class="ins-rc-file">${f.type.startsWith('image/') ? `<img src="${f.url}" alt="">` : f.type.startsWith('video/') ? ICON.video : ICON.doc}<em>${esc(LABELS[k] || k)}</em></span>`).join('');
@@ -232,6 +250,7 @@
     if (S.id === 'boutiquier') { r.push(['Boutique', esc(d.boutique)], ['Gérant', esc(d.gerant)], ['Téléphone', '+225 ' + esc(fmtTel(d.tel))], ['Adresse', esc([d.adresse, d.commune].filter(Boolean).join(', '))]); (d.articles || []).filter((a) => a.nom).forEach((a) => r.push([a.nom, fcfa(String(a.prix).replace(/\D/g, ''))])); }
     if (S.id === 'preparateur') r.push(['Nom', esc(name)], ['Téléphone', '+225 ' + esc(fmtTel(d.tel))], ['Marché', esc(d.marche)], ['Expérience', esc(d.experience)]);
     if (S.id === 'livreur') r.push(['Nom', esc(name)], ['Téléphone', '+225 ' + esc(fmtTel(d.tel))], ['Commune', esc(d.commune)], ['Véhicule', esc([d.vehicule, d.immat].filter(Boolean).join(' · '))], ['Permis', esc(d.permis || '—')]);
+    if (d.pieceType) r.push(['Identité', esc(`${d.pieceType} · n° ${String(d.pieceNum || '').replace(/.(?=.{3})/g, '•')}`) + `<small>valable jusqu’au ${esc(new Date(d.expiration).toLocaleDateString('fr-FR'))}</small>`]);
     return r;
   }
 
@@ -251,6 +270,19 @@
       else { need('marche', 'Choisis ton marché'); need('experience', 'Choisis une réponse'); } }
     if (step === 'pieces') { file('id_recto', 'Le recto de la pièce est demandé'); file('selfie', 'Ajoute une photo de toi'); }
     if (step === 'moto') { file('video_moto', 'La vidéo de la moto est demandée'); file('id_doc', 'La pièce d’identité est demandée'); if (d.vehicule !== 'Vélo') { file('permis_doc', 'Le permis est demandé'); file('carte_grise', 'La carte grise est demandée'); } }
+    if (step === 'kyc') {
+      const today = new Date().toISOString().slice(0, 10);
+      if (!d.naissance) e.naissance = 'Indique ta date de naissance';
+      else { const age = (Date.now() - new Date(d.naissance)) / 31557600000; if (age < 18) e.naissance = 'Il faut avoir 18 ans ou plus'; else if (age > 110) e.naissance = 'Date à vérifier'; }
+      need('nationalite', 'Choisis ta nationalité'); need('pieceType', 'Choisis ta pièce');
+      if (String(d.pieceNum || '').replace(/[^A-Za-z0-9]/g, '').length < 5) e.pieceNum = 'Numéro trop court';
+      if (!d.expiration) e.expiration = 'Indique la date de validité'; else if (d.expiration < today) e.expiration = 'Pièce expirée : utilise une pièce valide';
+      if (S.id === 'boutiquier') file('id_doc', 'Ajoute la photo de ta pièce');
+      if (S.id !== 'preparateur') file('selfie', 'Ajoute ton selfie');
+      need('ppe', 'Choisis une réponse'); if (d.ppe && d.ppe !== 'Non') need('ppeFonction', 'Indique la fonction');
+      if (S.id === 'grossiste' || S.id === 'boutiquier') need('fonds', 'Choisis une réponse');
+      if (!d.consentKyc) e.consentKyc = 'Coche la case pour continuer';
+    }
     if (step === 'otp' && !d.otpOk) e.otp = 'Entre le code reçu par SMS';
     if (step === 'recap' && !d.atteste) e.atteste = 'Coche la case pour envoyer ton dossier';
     return e;
@@ -412,6 +444,7 @@
       all.push({ profil: S.id, data: d, fichiers: Object.fromEntries(Object.entries(S.files).map(([k, f]) => [k, f.name])), fichiersIds, videoDuree, envoyeLe: new Date().toISOString(), statut: S.id === 'menage' ? 'actif' : 'en_verification' });
       localStorage.setItem('mp.dossiers', JSON.stringify(all.slice(-20)));
     } catch (_) {}
+    if (MP.kyc && S.id !== 'menage') MP.kyc.fromInscription(DONE[S.id](d).role, d);
     try { sessionStorage.removeItem('mp.ins.' + S.id); } catch (_) {}
     done();
   }
@@ -487,7 +520,7 @@
       if (t.closest('[data-back]')) { e.preventDefault(); if (history.state && history.state.ins) history.back(); else location.hash = '#/'; return; }
       const gs = t.closest('[data-go-step]'); if (gs) { e.preventDefault(); history.back(); return; }
       const chip = t.closest('[data-chip]');
-      if (chip) { S.data[chip.dataset.chip] = chip.dataset.val; save(); chip.parentElement.querySelectorAll('.ins-chip').forEach((c) => { const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); }); const f = chip.closest('.is-bad'); if (f) { f.classList.remove('is-bad'); f.querySelector('.ins-err').textContent = ''; } if (chip.dataset.chip === 'vehicule') paintStep(0); return; }
+      if (chip) { S.data[chip.dataset.chip] = chip.dataset.val; save(); chip.parentElement.querySelectorAll('.ins-chip').forEach((c) => { const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); }); const f = chip.closest('.is-bad'); if (f) { f.classList.remove('is-bad'); f.querySelector('.ins-err').textContent = ''; } if (chip.dataset.chip === 'vehicule' || chip.dataset.chip === 'ppe') paintStep(0); return; }
       const rm = t.closest('[data-rm]');
       if (rm) { const k = rm.dataset.rm; if (S.files[k]) URL.revokeObjectURL(S.files[k].url); delete S.files[k]; paintUpload(rm.closest('[data-up]')); onChange(); return; }
       if (t.closest('[data-add-art]')) {

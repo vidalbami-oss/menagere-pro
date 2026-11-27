@@ -5,7 +5,7 @@
    - Images : cache d'abord.
    - /api/* (flux temps réel, décisions) : jamais mis en cache.
    Changer VERSION à chaque déploiement : l'onglet propose alors « Mettre à jour ». */
-const VERSION = 'mphq-v3';
+const VERSION = 'mphq-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/pilotage.css', './js/config.js', './js/data.js', './js/source.js', './js/pwa.js', './js/app.js',

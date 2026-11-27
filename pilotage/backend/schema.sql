@@ -197,7 +197,7 @@ CREATE TABLE IF NOT EXISTS operateurs (
   id            TEXT PRIMARY KEY,
   nom           TEXT NOT NULL,
   email         TEXT NOT NULL UNIQUE,
-  role          TEXT NOT NULL CHECK (role IN ('superviseur', 'validation', 'support', 'logistique', 'lecture')),
+  role          TEXT NOT NULL CHECK (role IN ('superviseur', 'validation', 'support', 'logistique', 'conformite', 'lecture')),
   espaces       TEXT NOT NULL DEFAULT '["*"]',   -- ["*"] ou ["grossiste","boutiquier",…]
   zones         TEXT NOT NULL DEFAULT '["*"]',   -- ["*"] ou ["Cocody","Plateau",…]
   actif         INTEGER NOT NULL DEFAULT 1,
@@ -251,3 +251,73 @@ CREATE TABLE IF NOT EXISTS sortie_webhooks (
   livre_at     INTEGER,
   derniere_erreur TEXT
 );
+
+-- Conformité · KYC (connaissance du client) -------------------------------------------------------
+-- Un sujet = un profil + un numéro de téléphone (« menage|0712345678 »).
+-- Niveaux : 1 téléphone vérifié (OTP) · 2 identité vérifiée · 3 entreprise vérifiée (grossiste, boutique).
+-- Conservation : 10 ans après la fin de la relation (réglementation anti-blanchiment) ; aucune suppression ici.
+CREATE TABLE IF NOT EXISTS kyc (
+  sujet            TEXT PRIMARY KEY,
+  profil           TEXT NOT NULL CHECK (profil IN ('menage', 'boutiquier', 'grossiste', 'preparateur', 'livreur')),
+  tel              TEXT NOT NULL,
+  nom              TEXT,
+  dossier_id       TEXT,
+  niveau           INTEGER NOT NULL DEFAULT 1 CHECK (niveau BETWEEN 1 AND 3),
+  statut           TEXT NOT NULL DEFAULT 'non_commence' CHECK (statut IN ('non_commence', 'en_verification', 'verifie', 'refuse', 'suspendu')),
+  naissance        TEXT,                       -- AAAA-MM-JJ
+  nationalite      TEXT,
+  piece_type       TEXT,
+  piece_num        TEXT,
+  piece_expiration TEXT,                       -- AAAA-MM-JJ
+  ppe              TEXT,                       -- Non · Oui, moi · Oui, un proche
+  ppe_fonction     TEXT,
+  fonds            TEXT,                       -- origine principale des fonds (professionnels)
+  geste            TEXT,                       -- consigne de vivacité donnée pour le selfie
+  fichiers         TEXT NOT NULL DEFAULT '{}', -- { piece, selfie } → identifiants de fichiers
+  consentement_at  INTEGER,
+  criblage         TEXT NOT NULL DEFAULT '[]', -- correspondances sur les listes de sanctions
+  faux_positif     INTEGER NOT NULL DEFAULT 0, -- correspondance levée par la conformité
+  risque           INTEGER NOT NULL DEFAULT 0,
+  risque_niveau    TEXT NOT NULL DEFAULT 'faible' CHECK (risque_niveau IN ('faible', 'moyen', 'eleve')),
+  statut_avant     TEXT,                       -- statut avant une suspension
+  soumis_at        INTEGER,
+  verifie_par      TEXT,
+  verifie_at       INTEGER,
+  motif            TEXT,
+  updated_at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS kyc_piece ON kyc (piece_num);
+CREATE INDEX IF NOT EXISTS kyc_statut ON kyc (statut, risque);
+
+-- Conformité · AML (lutte contre le blanchiment) : alertes produites par les règles de surveillance
+CREATE TABLE IF NOT EXISTS aml_alertes (
+  id         TEXT PRIMARY KEY,
+  cle        TEXT NOT NULL UNIQUE,              -- évite la même alerte deux fois (règle + sujet + période)
+  regle      TEXT NOT NULL,
+  gravite    TEXT NOT NULL CHECK (gravite IN ('faible', 'moyenne', 'elevee')),
+  sujet      TEXT,
+  nom        TEXT,
+  profil     TEXT,
+  montant    INTEGER,
+  detail     TEXT,
+  refs       TEXT NOT NULL DEFAULT '[]',        -- commandes ou sujets liés
+  statut     TEXT NOT NULL DEFAULT 'ouverte' CHECK (statut IN ('ouverte', 'en_examen', 'classee', 'declaree')),
+  traite_par TEXT,
+  motif      TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS aml_statut ON aml_alertes (statut, created_at);
+-- Déclarations de soupçon préparées pour la cellule de renseignement financier (CENTIF) : jamais modifiées
+CREATE TABLE IF NOT EXISTS aml_declarations (
+  id        TEXT PRIMARY KEY,
+  alerte_id TEXT,
+  sujet     TEXT,
+  nom       TEXT,
+  montant   INTEGER,
+  contenu   TEXT NOT NULL,
+  par       TEXT NOT NULL,
+  at        INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS decl_no_update BEFORE UPDATE ON aml_declarations BEGIN SELECT RAISE(ABORT, 'déclaration non modifiable'); END;
+CREATE TRIGGER IF NOT EXISTS decl_no_delete BEFORE DELETE ON aml_declarations BEGIN SELECT RAISE(ABORT, 'déclaration non supprimable'); END;

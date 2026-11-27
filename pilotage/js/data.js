@@ -105,7 +105,7 @@
   PL.db = seed();
 
   /* ---------- Mode back-end : état réel fourni par GET /api/state ---------- */
-  const ROLE_FR = { superviseur: 'Superviseure', validation: 'Validation des dossiers', support: 'Support et chat', logistique: 'Logistique et livraisons', lecture: 'Lecture seule' };
+  const ROLE_FR = { superviseur: 'Superviseure', validation: 'Validation des dossiers', support: 'Support et chat', logistique: 'Logistique et livraisons', conformite: 'Conformité (KYC · AML)', lecture: 'Lecture seule' };
   PL.loadState = function (st) {
     const keep = PL.db;
     PL.db = {
@@ -115,6 +115,7 @@
       operateurs: (st.operateurs || []).map((o) => ({ id: o.id, nom: o.nom, email: o.email, role: ROLE_FR[o.roleCode] || o.role, roleCode: o.roleCode, espaces: o.espaces, zones: o.zones, actif: o.actif })),
       audit: (st.audit || []).map((a) => ({ seq: a.seq, at: a.at, operateur: a.operateur, action: a.action, cible: a.cible, detail: a.detail })),
       presence: st.presence || keep.presence,
+      conformite: st.conformite || { kyc: [], alertes: [], declarations: [], regles: [] },
     };
     PL.emit('change', 'state');
   };

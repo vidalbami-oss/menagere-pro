@@ -1,0 +1,7 @@
+{
+  "_lisezmoi": "Listes de sanctions et de gel des avoirs utilisées pour le criblage KYC. Remplacer « entrees » par les listes officielles applicables (liste consolidée du Conseil de sécurité des Nations unies, liste nationale de gel des avoirs, etc.), ou pointer SANCTIONS_FILE vers un fichier mis à jour chaque jour. Format : { nom, alias: [], source, reference }. L'entrée ci-dessous est fictive et sert uniquement aux essais.",
+  "misAJour": "2026-11-27",
+  "entrees": [
+    { "nom": "Testeur Sanction Fictif", "alias": ["T. Sanction Fictif"], "source": "Entrée d'essai (fictive)", "reference": "TEST-0001" }
+  ]
+}

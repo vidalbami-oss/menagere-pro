@@ -17,6 +17,7 @@ const rt = require('./backend/realtime');
 const webhooks = require('./backend/webhooks');
 const files = require('./backend/files');
 const { decide } = require('./backend/decisions');
+const aml = require('./backend/aml');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.md': 'text/markdown; charset=utf-8' };
 const PRIVATE = /^(backend|data)([\\/]|$)|^server\.js$|^\.env|\.sqlite/i;
@@ -51,8 +52,11 @@ function ingest(list, source) {
     if (r.duplicate) { out.duplicates++; continue; }
     out.received++;
     const ev = r.event, [title, text, feedRole] = events.describe(ev);
-    const pub = { seq: ev.seq, id: ev.id, type: ev.type, role: ev.role, source: ev.source, at: ev.at, data: ev.data, dossier: ev.dossier, feed: { title, text, role: feedRole } };
+    const pub = { seq: ev.seq, id: ev.id, type: ev.type, role: ev.role, source: ev.source, at: ev.at, data: events.redact(ev).data, dossier: ev.dossier, feed: { title, text, role: feedRole } };
     rt.broadcast('hq', 'app-event', pub, { seq: ev.seq, filter: (c) => events.visible(c.op, ev) });
+    // nouvelles alertes anti-blanchiment : seulement aux opérateurs de la conformité
+    if (ev.amlAlertes && ev.amlAlertes.length) rt.broadcast('hq', 'aml', { kind: 'alerte', ids: ev.amlAlertes, at: Date.now() }, { filter: (c) => sec.can(c.op, 'aml.lire') });
+    else if (ev.kyc) rt.broadcast('hq', 'aml', { kind: 'kyc', id: ev.kyc.sujet, at: Date.now() }, { filter: (c) => sec.can(c.op, 'kyc.lire') || sec.can(c.op, 'aml.lire') });
   }
   return out;
 }
@@ -121,6 +125,7 @@ async function api(req, res, url) {
     st.operateurs = all('SELECT * FROM operateurs ORDER BY created_at').map((o) => { const x = sec.publicOp(o); return { id: x.id, nom: x.nom, email: sec.can(op, 'operateurs.gerer') ? x.email : undefined, role: x.roleLabel, roleCode: x.role, espaces: x.espaces, zones: x.zones, actif: x.actif }; });
     st.audit = sec.can(op, 'audit.lire') ? audit.list({ limit: 500 }).map(auditRow) : [];
     st.presence = rt.presence();
+    st.conformite = aml.state(op);
     return send(res, 200, st);
   }
   if (p === '/api/events' && m === 'GET') {
@@ -128,7 +133,8 @@ async function api(req, res, url) {
     return send(res, 200, { events: events.since(after).filter((ev) => events.visible(op, ev)).map((ev) => { const [title, text, role] = events.describe(ev); return Object.assign(ev, { feed: { title, text, role } }); }), presence: rt.presence() });
   }
   if (p === '/api/decisions' && m === 'POST') {
-    const r = decide(op, await readJson(req), ip);
+    const b = await readJson(req);
+    const r = (aml.ACTIONS.includes(b.action) ? aml.decide : decide)(op, b, ip);
     return send(res, r.ok ? 200 : r.code, r);
   }
   if (p === '/api/audit') {

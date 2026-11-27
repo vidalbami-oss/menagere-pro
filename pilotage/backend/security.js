@@ -58,12 +58,14 @@ function checkTicket(t) {
    Périmètre = espaces (profils) × zones (communes), appliqué en plus des permissions. */
 const ROLES = {
   superviseur: ['*'],
-  validation: ['etat.lire', 'dossier.decider', 'rccm.verifier', 'article.controler', 'audit.lire', 'chat.lire'],
+  validation: ['etat.lire', 'dossier.decider', 'rccm.verifier', 'article.controler', 'audit.lire', 'chat.lire', 'kyc.lire', 'kyc.verifier'],
+  // conformité : identités (KYC), alertes anti-blanchiment, déclarations de soupçon, suspension de compte
+  conformite: ['etat.lire', 'kyc.lire', 'kyc.verifier', 'aml.lire', 'aml.traiter', 'aml.declarer', 'audit.lire'],
   support: ['etat.lire', 'chat.lire', 'chat.intervenir', 'rupture.relancer', 'audit.lire'],
   logistique: ['etat.lire', 'dossier.decider:livreur', 'dossier.decider:preparateur', 'rupture.relancer', 'chat.lire'],
   lecture: ['etat.lire'],
 };
-const ROLE_LABEL = { superviseur: 'Superviseure', validation: 'Validation des dossiers', support: 'Support et chat', logistique: 'Logistique et livraisons', lecture: 'Lecture seule' };
+const ROLE_LABEL = { superviseur: 'Superviseure', validation: 'Validation des dossiers', support: 'Support et chat', logistique: 'Logistique et livraisons', conformite: 'Conformité (KYC · AML)', lecture: 'Lecture seule' };
 function can(op, perm, profil) {
   if (!op) return false;
   const P = ROLES[op.role] || [];

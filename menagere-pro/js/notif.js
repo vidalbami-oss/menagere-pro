@@ -296,6 +296,7 @@
     const pv = me() === 'menagere' && MP.profil ? MP.profil.progress() : null;
     return `
       ${MP.sonnerie ? MP.sonnerie.settingsHtml(me()) : ''}
+      ${MP.kyc ? MP.kyc.settingsHtml(me()) : ''}
       ${pv ? `<section class="nt-group"><h3>Mon profil</h3><p class="nt-hint">Connexion par code SMS : pas de mot de passe à retenir.</p><button type="button" class="nt-btn big${pv.verified ? ' soft' : ''}" data-pv-open>${pv.verified ? 'Profil vérifié ✓ · modifier' : `Vérifier mon profil · ${pv.done}/${pv.total}`}</button></section>` : ''}
       <section class="nt-group"><h3>Confort et lisibilité</h3>
         <p class="nt-label">Taille du texte</p>
