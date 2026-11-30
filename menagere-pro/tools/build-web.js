@@ -84,6 +84,30 @@ if (fs.existsSync(APK)) fs.copyFileSync(APK, path.join(DL, 'Menagere-Pro.apk'));
 else console.warn('! APK absent : la page de téléchargement masquera le bouton APK.');
 
 // 4. réglages d'hébergement
+// politique de sécurité : aucun script en ligne ni externe, pas d'intégration dans un cadre (mêmes valeurs que ../vercel.json)
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const SEC = [
+  {
+    "key": "Content-Security-Policy",
+    "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  },
+  {
+    "key": "X-Frame-Options",
+    "value": "DENY"
+  },
+  {
+    "key": "X-Content-Type-Options",
+    "value": "nosniff"
+  },
+  {
+    "key": "Referrer-Policy",
+    "value": "strict-origin-when-cross-origin"
+  },
+  {
+    "key": "Permissions-Policy",
+    "value": "camera=(self), microphone=(self), geolocation=(self), payment=()"
+  }
+];
 const HEADERS = `/sw.js
   Cache-Control: no-cache
 /manifest.webmanifest
@@ -97,8 +121,7 @@ const HEADERS = `/sw.js
 /telecharger/*.zip
   Content-Disposition: attachment
 /*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+${SEC.map((h) => '  ' + h.key + ': ' + h.value).join('\n')}
 `;
 fs.writeFileSync(path.join(WEB, '_headers'), HEADERS); // Netlify, Cloudflare Pages
 fs.writeFileSync(path.join(WEB, '.nojekyll'), '');      // GitHub Pages
@@ -107,6 +130,8 @@ fs.writeFileSync(path.join(WEB, 'vercel.json'), JSON.stringify({
     { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
     { source: '/manifest.webmanifest', headers: [{ key: 'Content-Type', value: 'application/manifest+json' }] },
     { source: '/telecharger/(.*)\\.apk', headers: [{ key: 'Content-Type', value: 'application/vnd.android.package-archive' }, { key: 'Content-Disposition', value: 'attachment' }] },
+    { source: '/telecharger/(.*)\\.zip', headers: [{ key: 'Content-Disposition', value: 'attachment' }] },
+    { source: '/(.*)', headers: SEC },
   ],
 }, null, 2));
 fs.writeFileSync(path.join(WEB, 'LISEZMOI-HEBERGEMENT.txt'), `MÉNAGÈRE PRO — VERSION WEB À METTRE EN LIGNE

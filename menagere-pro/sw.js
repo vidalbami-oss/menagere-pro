@@ -4,7 +4,7 @@
    La notification reste affichée jusqu'à une action (requireInteraction), vibre, et propose
    « Accepter / Voir » et « Couper ». Le son de la notification est celui du téléphone : un service worker
    ne peut pas jouer la sonnerie Web Audio ; dès que l'appli est ouverte, la sonnerie complète prend le relais. */
-const CACHE = 'menagere-pro-v17';
+const CACHE = 'menagere-pro-v18';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -51,6 +51,16 @@ self.addEventListener('push', (e) => {
 // la page peut aussi demander une notification système (onglet en arrière-plan, sans serveur Push)
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'mp-notify') e.waitUntil(show(e.data.data || {})); });
 
+// adresse d'ouverture d'une notification : uniquement un écran de l'appli (même origine, « #/… »),
+// jamais un site externe, quel que soit le contenu du push
+function safeUrl(raw) {
+  const home = new URL('./#/', self.registration.scope).href;
+  try {
+    const u = new URL(String(raw || '#/'), self.registration.scope);
+    if (u.origin !== self.location.origin || !u.hash.startsWith('#/')) return home;
+    return new URL('./' + u.hash, self.registration.scope).href;
+  } catch (_) { return home; }
+}
 self.addEventListener('notificationclick', (e) => {
   const n = e.notification, d = n.data || {}, action = e.action || 'accept';
   n.close();
@@ -59,7 +69,7 @@ self.addEventListener('notificationclick', (e) => {
     const msg = { type: 'mp-push-action', action, data: d };
     if (action === 'cut') { wins.forEach((w) => w.postMessage(msg)); return; }
     const w = wins[0];
-    if (w) { w.postMessage(msg); await w.focus(); if ('navigate' in w && d.url) w.navigate(new URL(d.url, self.registration.scope).href).catch(() => {}); return; }
-    await self.clients.openWindow(new URL((d.url || '#/') + '', self.registration.scope).href);
+    if (w) { w.postMessage(msg); await w.focus(); if ('navigate' in w && d.url) w.navigate(safeUrl(d.url)).catch(() => {}); return; }
+    await self.clients.openWindow(safeUrl(d.url));
   })());
 });

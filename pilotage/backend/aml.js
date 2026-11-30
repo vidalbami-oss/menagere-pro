@@ -96,8 +96,15 @@ function upsertKyc(d, at, extra = {}) {
   const sujet = `${profil}|${tel}`, old = get('SELECT * FROM kyc WHERE sujet = ?', sujet);
   const hasId = !!(d.pieceNum || d.pieceType);
   const fichiers = Object.assign(json(old && old.fichiers, {}), Object.fromEntries(Object.entries(d.fichiersIds || {}).filter(([, v]) => v).map(([k, v]) => [k, s(v, 40)])));
-  // un sujet suspendu ou déjà vérifié ne repasse pas « en vérification » tout seul
-  const statut = old && ['suspendu', 'verifie'].includes(old.statut) ? old.statut : hasId ? 'en_verification' : (old ? old.statut : 'non_commence');
+  // identité modifiée après coup (nom, pièce, naissance, nationalité, nouveaux fichiers) : on compare à ce qui a été vérifié
+  const idNew = { nom: s(d.nom, 120), piece_num: pieceNorm(d.pieceNum), piece_type: s(d.pieceType, 40), naissance: s(d.naissance, 10), nationalite: s(d.nationalite, 60) };
+  const changed = old ? Object.keys(idNew).filter((k) => idNew[k] != null && idNew[k] !== old[k]) : [];
+  const oldFiles = json(old && old.fichiers, {});
+  if (old && Object.entries(d.fichiersIds || {}).some(([k, v]) => v && oldFiles[k] !== s(v, 40))) changed.push('pièces');
+  // un sujet suspendu reste suspendu ; un sujet vérifié le reste tant que son identité ne change pas.
+  // S'il change d'identité, il repasse « en vérification » : sinon on pourrait se faire vérifier puis changer de nom.
+  const reverif = !!(old && old.statut === 'verifie' && changed.length);
+  const statut = reverif ? 'en_verification' : old && ['suspendu', 'verifie'].includes(old.statut) ? old.statut : hasId ? 'en_verification' : (old ? old.statut : 'non_commence');
   run(`INSERT INTO kyc (sujet, profil, tel, nom, dossier_id, statut, naissance, nationalite, piece_type, piece_num, piece_expiration, ppe, ppe_fonction, fonds, geste, fichiers, consentement_at, soumis_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(sujet) DO UPDATE SET nom = COALESCE(excluded.nom, nom), dossier_id = COALESCE(excluded.dossier_id, dossier_id), statut = excluded.statut,
@@ -107,6 +114,9 @@ function upsertKyc(d, at, extra = {}) {
          consentement_at = COALESCE(excluded.consentement_at, consentement_at), soumis_at = COALESCE(excluded.soumis_at, soumis_at), motif = NULL, updated_at = excluded.updated_at`,
   sujet, profil, tel, s(d.nom, 120), s(extra.dossier, 40), statut, s(d.naissance, 10), s(d.nationalite, 60), s(d.pieceType, 40), pieceNorm(d.pieceNum), s(d.expiration, 10),
   s(d.ppe, 20), s(d.ppeFonction, 120), s(d.fonds, 60), s(d.geste, 120), JSON.stringify(fichiers), d.consentement ? at : null, hasId ? at : null, at);
+  // un « faux positif » levé par la conformité ne vaut que pour le nom examiné
+  if (old && old.faux_positif && changed.includes('nom')) run('UPDATE kyc SET faux_positif = 0 WHERE sujet = ?', sujet);
+  if (reverif) audit.write(null, 'Identité modifiée après vérification : nouvelle vérification requise', { type: 'kyc', id: sujet, label: `${idNew.nom || old.nom || ''} (${profil})` }, `Champs modifiés : ${changed.join(', ')}`);
   const hits = screen(d.nom, extra.raison);
   run('UPDATE kyc SET criblage = ? WHERE sujet = ?', JSON.stringify(hits), sujet);
   return get('SELECT * FROM kyc WHERE sujet = ?', sujet);

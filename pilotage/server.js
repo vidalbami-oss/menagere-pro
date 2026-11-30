@@ -179,7 +179,9 @@ const auditRow = (a) => ({ seq: a.seq, at: a.at, operateur: a.operateur, action:
 
 /* ---------- Fichiers statiques (PWA HQ) ---------- */
 function serveStatic(req, res, url) {
-  const rel = decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, ''));
+  let rel;
+  try { rel = decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '')); }
+  catch (_) { res.writeHead(400); return res.end(); } // « %E0%A4%A » & co : requête invalide, pas un plantage
   const file = path.normalize(path.join(cfg.ROOT, rel));
   if (!file.startsWith(cfg.ROOT) || PRIVATE.test(path.relative(cfg.ROOT, file))) { res.writeHead(404); return res.end(); }
   fs.readFile(file, (err, buf) => {
@@ -189,23 +191,35 @@ function serveStatic(req, res, url) {
   });
 }
 
+// une adresse mal formée ne doit jamais arrêter le serveur
+const parseUrl = (raw) => { try { return new URL(raw, 'http://x'); } catch (_) { return null; } };
 const server = http.createServer(async (req, res) => {
-  cors(req, res);
-  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  const url = new URL(req.url, 'http://x');
-  if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url);
-  try { await api(req, res, url); }
-  catch (e) { if (e.code === 413 || e.code === 400) return send(res, e.code, { ok: false, error: e.message }); console.error('[api]', e); send(res, 500, { ok: false, error: 'erreur serveur' }); }
+  try {
+    cors(req, res);
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    const url = parseUrl(req.url);
+    if (!url) return send(res, 400, { ok: false, error: 'requête invalide' });
+    if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url);
+    await api(req, res, url);
+  } catch (e) {
+    if (res.headersSent) { console.error('[api]', e); return res.end(); }
+    if (e.code === 413 || e.code === 400) return send(res, e.code, { ok: false, error: e.message });
+    console.error('[api]', e); send(res, 500, { ok: false, error: 'erreur serveur' });
+  }
 });
 // WebSocket : /api/ws?ticket=… (opérateurs) ou /api/ws?client=app&key=… (application)
 server.on('upgrade', (req, socket) => {
-  const url = new URL(req.url, 'http://x');
-  if (url.pathname !== '/api/ws') return socket.destroy();
+  socket.on('error', () => {});
+  const url = parseUrl(req.url);
+  if (!url || url.pathname !== '/api/ws') return socket.destroy();
   if (url.searchParams.get('client') === 'app') { if (!appKeyOk(url.searchParams.get('key'))) return socket.destroy(); return rt.ws(req, socket, { group: 'app' }); }
   const op = sec.checkTicket(url.searchParams.get('ticket')); if (!op) return socket.destroy();
   const after = +url.searchParams.get('after') || 0;
   rt.ws(req, socket, { group: 'hq', op, replay: after ? events.since(after).filter((ev) => events.visible(op, ev)) : [] });
 });
+
+// dernier filet : journaliser au lieu de s'arrêter (Node ≥ 15 quitte sur une promesse rejetée non gérée)
+process.on('unhandledRejection', (e) => console.error('[promesse non gérée]', e));
 
 const created = sec.bootstrapOperators();
 server.listen(cfg.PORT, cfg.HOST, () => {

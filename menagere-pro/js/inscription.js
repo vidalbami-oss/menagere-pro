@@ -43,8 +43,11 @@
 
   let S = null; // état courant : { id, step, data, files, otp, root }
 
+  // données d'identité sensibles : gardées en mémoire le temps du formulaire, envoyées au HQ, jamais stockées sur le téléphone
+  const SENSIBLE = ['pieceNum', 'naissance', 'nationalite', 'expiration', 'ppe', 'ppeFonction', 'fonds'];
+  const strip = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !SENSIBLE.includes(k)));
   const load = (id) => { try { return JSON.parse(sessionStorage.getItem('mp.ins.' + id)) || {}; } catch (_) { return {}; } };
-  const save = () => { try { sessionStorage.setItem('mp.ins.' + S.id, JSON.stringify(S.data)); } catch (_) {} };
+  const save = () => { try { sessionStorage.setItem('mp.ins.' + S.id, JSON.stringify(strip(S.data))); } catch (_) {} };
 
   /* ---------- Petits composants ---------- */
   const v = (k) => esc(S.data[k] == null ? '' : S.data[k]);
@@ -441,7 +444,10 @@
     try {
       const all = JSON.parse(localStorage.getItem('mp.dossiers') || '[]');
       const videoDuree = S.files.video_moto && S.files.video_moto.duration ? Math.round(S.files.video_moto.duration) : undefined;
-      all.push({ profil: S.id, data: d, fichiers: Object.fromEntries(Object.entries(S.files).map(([k, f]) => [k, f.name])), fichiersIds, videoDuree, envoyeLe: new Date().toISOString(), statut: S.id === 'menage' ? 'actif' : 'en_verification' });
+      const dossier = { profil: S.id, data: d, fichiers: Object.fromEntries(Object.entries(S.files).map(([k, f]) => [k, f.name])), fichiersIds, videoDuree, envoyeLe: new Date().toISOString(), statut: S.id === 'menage' ? 'actif' : 'en_verification' };
+      // le dossier complet part au centre de pilotage ; le téléphone n'en garde qu'une version sans pièce, naissance, nationalité, PPE
+      if (MP.sync && MP.sync.enabled) MP.sync.emit('inscription', dossier);
+      all.push(Object.assign({}, dossier, { data: strip(d), relaye: true }));
       localStorage.setItem('mp.dossiers', JSON.stringify(all.slice(-20)));
     } catch (_) {}
     if (MP.kyc && S.id !== 'menage') MP.kyc.fromInscription(DONE[S.id](d).role, d);

@@ -7,11 +7,17 @@ const LIV_PIN_PAD = (id, value) => `
         <input id="${id}" inputmode="numeric" maxlength="4" value="${value}" style="width:100%;border:0;outline:none;padding:0;background:transparent;font-size:24px;font-weight:700;line-height:1.4">
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,100px);gap:8px 10px;width:100%"
-        onclick="var b=event.target.closest('button');if(!b)return;var i=document.getElementById('${id}');var k=b.dataset.k;i.value=k==='c'?'':(i.value==='0'?'':i.value+k).slice(0,4)||k">
+        data-pin-for="${id}">
         ${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => `<button type="button" data-k="${k}" style="height:56px;border-radius:12px;border:1px solid var(--bordure);background:#fff;font-size:24px;font-weight:600;color:var(--vert-profond);cursor:pointer">${k}</button>`).join('')}
         <button type="button" data-k="c" style="height:56px;border-radius:12px;border:1px solid var(--bordure);background:#fff;font-size:16px;font-weight:600;color:var(--vert-profond);cursor:pointer">Effacer</button>
         <button type="button" data-k="0" style="height:56px;border-radius:12px;border:1px solid var(--bordure);background:#fff;font-size:24px;font-weight:600;color:var(--vert-profond);cursor:pointer">0</button>
       </div>`;
+// clavier PIN : écouteur délégué (pas de onclick en ligne, compatible avec la politique de sécurité du site)
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
+  const pad = e.target.closest('[data-pin-for]'), b = pad && e.target.closest('button[data-k]'); if (!b) return;
+  const i = document.getElementById(pad.dataset.pinFor); if (!i) return;
+  const k = b.dataset.k; i.value = k === 'c' ? '' : (i.value === '0' ? '' : i.value + k).slice(0, 4) || k;
+});
 MP.add('livreur', {
   /* Inscription & documents */
   '01-phone': {

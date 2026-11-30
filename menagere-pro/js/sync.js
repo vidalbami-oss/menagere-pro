@@ -45,7 +45,7 @@
   function watch(storage, key, oldV, newV) {
     if (key === 'mp.dossiers') {
       const a = parse(oldV) || [], b = parse(newV) || [];
-      b.slice(a.length).forEach((d) => emit('inscription', d));
+      b.slice(a.length).filter((d) => d && !d.relaye).forEach((d) => emit('inscription', d));
     } else if (key === 'mp.notifs') {
       const old = new Set((parse(oldV) || []).map((n) => n.id));
       (parse(newV) || []).filter((n) => !old.has(n.id)).reverse()

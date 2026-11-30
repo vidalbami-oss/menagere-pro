@@ -32,6 +32,20 @@
 
   /* ---------- État local ---------- */
   const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } };
+  // numéro de pièce, naissance, nationalité, PPE, origine des fonds : en mémoire pendant la saisie, jamais dans le stockage du téléphone
+  const SENSIBLE = ['pieceNum', 'naissance', 'nationalite', 'expiration', 'ppe', 'ppeFonction', 'fonds'];
+  const mem = {};
+  const strip = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !SENSIBLE.includes(k)));
+  const saisie = (r) => Object.assign({}, get(r).saisie, mem[r]);
+  // nettoyage des téléphones qui ont utilisé une version précédente (données d'identité déjà stockées)
+  try {
+    const a = all(); let dirty = false;
+    Object.keys(a).forEach((r) => { if (a[r] && a[r].saisie && SENSIBLE.some((k) => k in a[r].saisie)) { a[r].saisie = strip(a[r].saisie); dirty = true; } });
+    if (dirty) localStorage.setItem(KEY, JSON.stringify(a));
+    const ds = JSON.parse(localStorage.getItem('mp.dossiers') || '[]');
+    if (ds.some((x) => x && x.data && SENSIBLE.some((k) => k in x.data))) localStorage.setItem('mp.dossiers', JSON.stringify(ds.map((x) => Object.assign({}, x, { data: strip(x.data), relaye: true }))));
+    Object.keys(sessionStorage).filter((k) => k.startsWith('mp.ins.')).forEach((k) => { const v = JSON.parse(sessionStorage.getItem(k) || '{}'); if (SENSIBLE.some((f) => f in v)) sessionStorage.setItem(k, JSON.stringify(strip(v))); });
+  } catch (_) {}
   const role = () => (MP.store && MP.store.role) || 'menagere';
   function get(r = role()) {
     const k = all()[r] || {};
@@ -91,7 +105,7 @@
     return `<div class="ky-limits"><div><span>Versements de tes gains</span><b>${L.versements ? `jusqu’à ${F(L.versements)} par mois` : 'bloqués jusqu’à la vérification'}</b></div></div>`;
   }
   function html(opts = {}) {
-    const r = role(), k = get(r), d = Object.assign({}, k.saisie || {});
+    const r = role(), k = get(r), d = saisie(r);
     const reason = opts.reason;
     const top = reason ? `<div class="ky-alert">${reason.why === 'suspendu' ? '<b>Commande en attente</b><span>Ton compte fait l’objet d’une vérification de sécurité. L’équipe te contacte très vite.</span>'
       : `<b>Commande en attente : plafond atteint</b><span>${reason.why === 'commande' ? `Au niveau actuel, une commande ne peut pas dépasser ${F(reason.L.commande)}.` : `Au niveau actuel, tu peux commander jusqu’à ${F(reason.L.mois)} par mois (déjà ${F(reason.used)}).`} Vérifie ton identité pour aller plus loin.</span>`}</div>` : '';
@@ -100,7 +114,7 @@
     if (k.statut === 'en_verification') return head + `<div class="ky-done"><b>Dossier envoyé ${k.soumisLe ? 'le ' + new Date(k.soumisLe).toLocaleDateString('fr-FR') : ''}</b><span>L’équipe vérifie ta pièce et ton selfie. Tu reçois une notification dès que c’est fait.</span></div>`;
     if (k.statut === 'verifie') return head + `<p class="ky-p">Merci ! Ton identité est vérifiée${k.niveau >= 3 ? ' et ton entreprise aussi' : ''}.</p>`;
     const geste = d.geste || (d.geste = GESTES[Math.floor(Math.random() * GESTES.length)]);
-    set(r, { saisie: d });
+    set(r, { saisie: strip(d) });
     return head + (k.statut === 'refuse' ? `<div class="ky-alert"><b>À refaire</b><span>${esc(k.motif || 'Une information n’a pas pu être vérifiée.')}</span></div>` : '') + `
       <p class="ky-p">${r === 'menagere' ? 'Facultatif tant que tu restes sous les plafonds. Deux minutes suffisent.' : 'Obligatoire pour recevoir tes gains.'} Tes informations sont vues seulement par l’équipe de vérification.</p>
       <form class="ky-form" novalidate>
@@ -133,7 +147,7 @@
     return e;
   }
   async function submit(wrap, btn) {
-    const r = role(), d = Object.assign({}, get(r).saisie);
+    const r = role(), d = saisie(r);
     err = validate(d);
     if (Object.keys(err).length) { paint(wrap); const b = wrap.querySelector('.ky-field.bad'); if (b) { b.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'center' }); b.classList.add('shake'); } return; }
     btn.disabled = true; btn.textContent = 'Envoi en cours…';
@@ -145,6 +159,7 @@
     if (MP.sync && MP.sync.emit) MP.sync.emit('kyc', { profil: PROFIL[r], tel: me.tel, nom: me.nom, naissance: d.naissance, nationalite: d.nationalite, pieceType: d.pieceType, pieceNum: d.pieceNum, expiration: d.expiration, ppe: d.ppe, ppeFonction: d.ppe !== 'Non' ? d.ppeFonction : '', fonds: d.fonds || '', geste: d.geste, consentement: true, fichiersIds: ids });
     Object.values(files).forEach((f) => URL.revokeObjectURL(f.url)); files = {};
     // on ne garde pas le numéro de pièce sur le téléphone une fois envoyé
+    delete mem[r];
     set(r, { statut: 'en_verification', soumisLe: Date.now(), saisie: { pieceType: d.pieceType }, motif: '' });
     paint(wrap); MP.toast && MP.toast('Dossier d’identité envoyé');
   }
@@ -171,7 +186,12 @@
     paint(wrap, opts);
     requestAnimationFrame(() => { wrap.classList.add('in'); wrap.querySelector('.nt-sheet').focus({ preventScroll: true }); });
     const close = () => { Object.values(files).forEach((f) => URL.revokeObjectURL(f.url)); files = {}; if (reduce()) wrap.remove(); else { wrap.classList.remove('in'); wrap.classList.add('out'); setTimeout(() => wrap.remove(), 220); } };
-    const saveField = (name, val) => { const r = role(), d = Object.assign({}, get(r).saisie, { [name]: val }); set(r, { saisie: d }); if (err[name]) { delete err[name]; } };
+    const saveField = (name, val) => {
+      const r = role();
+      if (SENSIBLE.includes(name)) mem[r] = Object.assign({}, mem[r], { [name]: val });
+      else set(r, { saisie: Object.assign({}, strip(get(r).saisie), { [name]: val }) });
+      if (err[name]) { delete err[name]; }
+    };
     wrap.addEventListener('click', (e) => {
       const t = e.target;
       if (t.closest('[data-ky-close]')) { close(); return; }
