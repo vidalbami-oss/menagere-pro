@@ -1,9 +1,0 @@
-# Netlify : mise en ligne automatique à chaque envoi sur la branche main de GitHub.
-# Le script assemble le site (application, page telecharger.html, APK, version ordinateur en ZIP)
-# dans Menagere-Pro-Web/, sans le dossier tools/ ni les notes internes.
-[build]
-  command = "node menagere-pro/tools/build-web.js"
-  publish = "Menagere-Pro-Web"
-
-[build.environment]
-  NODE_VERSION = "22"

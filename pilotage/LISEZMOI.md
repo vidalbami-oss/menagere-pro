@@ -176,6 +176,15 @@ Côté application, `menagere-pro/js/config.js` contient :
 - `pilotage.endpoint` : adresse de HQ, automatique en local ;
 - `pilotage.appKey` : doit être égal à `APP_KEY`.
 
+## En ligne
+
+- **Interface** : https://menagere-pro-hq.vercel.app (Vercel, reconstruite à chaque envoi sur `main`). `tools/build-front.js` n'y publie que l'interface (jamais `server.js`, `backend/`, `data/`, `.env`).
+- **Sans serveur**, l'interface publiée affiche « Serveur indisponible » : aucune donnée fictive n'est jamais montrée en ligne (simulation et mode démo réservés au local).
+- **Serveur** : pas encore hébergé. Il lui faut un hébergeur avec disque permanent (base SQLite et pièces) : le `Dockerfile` de ce dossier sert pour Fly.io, Railway, un VPS… Une fois en ligne :
+  1. côté serveur : `PUBLIC_URL=<adresse du serveur>`, `CORS_ORIGINS=https://menagere-pro-hq.vercel.app,https://menagere-pro.vercel.app`, `TRUST_PROXY`, `APP_KEY` et les secrets (voir `.env.example`) ;
+  2. côté Vercel, projet **menagere-pro-hq** : variable `HQ_API_URL=<adresse du serveur>` (https), puis redéployer ;
+  3. côté application : `menagere-pro/js/config.js` → `pilotage.endpoint` et `pilotage.appKey`.
+
 ## Mise en production
 
 1. Héberger derrière HTTPS : reverse proxy avec en-têtes SSE non mis en mémoire tampon (`X-Accel-Buffering: no` est déjà envoyé) et WebSocket autorisé.

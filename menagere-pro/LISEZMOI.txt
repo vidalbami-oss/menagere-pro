@@ -15,8 +15,8 @@ Contenu : application complète, 399 écrans, 6 espaces
 
 2) INSTALLER SUR UN TÉLÉPHONE (Android / iPhone)
    L'application est une « PWA » : elle s'installe depuis le navigateur une fois en ligne.
-   - Mettre le contenu du dossier sur un hébergement HTTPS
-     (ex. : Netlify, Vercel, GitHub Pages, ou votre serveur).
+   - En ligne : https://menagere-pro.vercel.app (mise à jour à chaque envoi sur GitHub, branche main).
+     Page de téléchargement : https://menagere-pro.vercel.app/telecharger.html
    - Ouvrir l'adresse sur le téléphone avec Chrome (Android) ou Safari (iPhone).
    - Menu ⋮ → « Installer l'application » (Android) / Partager → « Sur l'écran d'accueil » (iPhone).
    L'icône Ménagère Pro apparaît alors comme une application normale.

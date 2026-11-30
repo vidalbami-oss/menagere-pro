@@ -1,11 +1,11 @@
 /* Construit la version web à héberger et les fichiers à télécharger.
    node tools/build-web.js
    Produit, à côté du dossier menagere-pro :
-   - Menagere-Pro-Web/            le site prêt à mettre en ligne (Netlify, Vercel, GitHub Pages, serveur HTTPS)
+   - Menagere-Pro-Web/            le site prêt à mettre en ligne (Vercel, ou tout hébergement HTTPS statique)
        telecharger/Menagere-Pro.apk                 l'APK Android (menagere-pro-android/release/, rafraîchi depuis ../Menagere-Pro.apk)
        telecharger/Menagere-Pro-Ordinateur.zip      la version hors ligne pour ordinateur
-   - Menagere-Pro-Web.zip         le même site, compressé (glisser-déposer sur Netlify Drop)
-   Fonctionne aussi sur Netlify (Linux) : netlify.toml à la racine lance ce script à chaque envoi sur GitHub.
+   - Menagere-Pro-Web.zip         le même site, compressé (copie ou hébergement manuel)
+   En ligne : Vercel lance ce script à chaque envoi sur main (../vercel.json) et publie Menagere-Pro-Web/.
    Jamais copiés : tools/ (dont la clé privée VAPID tools/.push), notes internes, fichiers de dev. */
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,7 @@ function copyDir(a, b, skip = new Set()) {
     e.isDirectory() ? copyDir(s, d) : fs.copyFileSync(s, d);
   }
 }
-// ZIP écrit en Node (deflate), chemins « / », sans dépendre d'un outil du système (Windows, macOS, Linux/Netlify)
+// ZIP écrit en Node (deflate), chemins « / », sans dépendre d'un outil du système (Windows, macOS, Linux/Vercel)
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 const crc32 = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
 function zip(dir, out, flat = false) {
@@ -71,7 +71,7 @@ fs.mkdirSync(DL, { recursive: true });
 zip(OFF, path.join(DL, 'Menagere-Pro-Ordinateur.zip'));
 
 // 3. APK Android, s'il a été construit (menagere-pro-android : npm run apk, copié en ../Menagere-Pro.apk)
-//    L'APK publié vient de menagere-pro-android/release/ (suivi par Git, donc présent sur Netlify).
+//    L'APK publié vient de menagere-pro-android/release/ (suivi par Git, donc présent lors de la construction sur Vercel).
 //    En local, un APK plus récent dans ../Menagere-Pro.apk y est d'abord recopié : commiter ensuite release/.
 const APK_BUILT = path.join(OUT_ROOT, 'Menagere-Pro.apk');
 const APK = path.join(OUT_ROOT, 'menagere-pro-android', 'release', 'Menagere-Pro.apk');
@@ -162,9 +162,9 @@ fs.rmSync(TMP, { recursive: true, force: true });
 
 // 5. le site compressé (glisser-déposer sur Netlify Drop)
 const WEBZIP = path.join(OUT_ROOT, 'Menagere-Pro-Web.zip');
-if (!process.env.NETLIFY) zip(WEB, WEBZIP, true); // inutile sur Netlify : le dossier est publié directement // fichiers à la racine : index.html servi directement par l'hébergeur
+if (!process.env.NETLIFY && !process.env.VERCEL && !process.env.CI) zip(WEB, WEBZIP, true); // inutile sur Netlify : le dossier est publié directement // fichiers à la racine : index.html servi directement par l'hébergeur
 
 let n = 0; (function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? count(path.join(d, e.name)) : n++; })(WEB);
 console.log(`Menagere-Pro-Web/ : ${n} fichiers`);
 for (const f of fs.readdirSync(DL)) console.log(`  telecharger/${f} · ${size(path.join(DL, f))}`);
-if (fs.existsSync(WEBZIP) && !process.env.NETLIFY) console.log(`Menagere-Pro-Web.zip · ${size(WEBZIP)}`);
+if (fs.existsSync(WEBZIP) && !process.env.NETLIFY && !process.env.VERCEL && !process.env.CI) console.log(`Menagere-Pro-Web.zip · ${size(WEBZIP)}`);

@@ -42,9 +42,16 @@ jobs:
             node --check "$f" || exit 1
           done
       - name: Construction du site publié
-        run: node menagere-pro/tools/build-web.js
-        env:
-          NETLIFY: "1" # pas de ZIP du site en CI
+        run: node menagere-pro/tools/build-web.js # CI=true : pas de ZIP du site
+      - name: Interface du pilotage publiée (sans code serveur ni données fictives)
+        run: |
+          set -e
+          node pilotage/tools/build-front.js
+          test ! -e pilotage/public-hq/server.js
+          test ! -e pilotage/public-hq/backend
+          test ! -e pilotage/public-hq/data
+          grep -q "allowDemo: false," pilotage/public-hq/js/config.js
+          grep -q "simulation: false," pilotage/public-hq/js/config.js
       - name: Rien de privé dans le site publié
         run: |
           set -e
