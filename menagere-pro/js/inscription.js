@@ -145,7 +145,8 @@
       <div class="ins-otp" role="group" aria-label="Code à 6 chiffres">${[0, 1, 2, 3, 4, 5].map((i) => `<input class="ins-otp-d" inputmode="numeric" autocomplete="${i ? 'off' : 'one-time-code'}" maxlength="1" aria-label="Chiffre ${i + 1}" style="--i:${i}">`).join('')}</div>
       <p class="ins-err ins-otp-err" aria-live="polite"></p>
       <p class="ins-demo" hidden></p>
-      <p class="ins-small"><button type="button" class="ins-link" data-resend disabled>Renvoyer le code</button> <span class="ins-timer"></span></p>`,
+      <p class="ins-small"><button type="button" class="ins-link" data-resend disabled>Renvoyer le code</button> <span class="ins-timer"></span></p>
+      <div class="ins-field" data-f="consentCgu"><label class="ins-check"><input type="checkbox" name="consentCgu" ${S.data.consentCgu ? 'checked' : ''}><span>J’accepte les <a href="legal/cgu.html" target="_blank" rel="noopener">conditions générales d’utilisation</a> et la <a href="legal/confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label><p class="ins-err" aria-live="polite"></p></div>`,
 
     confirmer: () => `<div class="ins-confirm">
       <h2 class="ins-h">Tu veux t’inscrire en tant que Grossiste&nbsp;?</h2>
@@ -231,7 +232,8 @@
         ${files ? `<div class="ins-rc-files">${files}</div>` : ''}
         ${S.id === 'grossiste' ? `<p class="ins-note ${S.data.rccm || S.files.rccm_doc ? 'ok' : ''}">${S.data.rccm || S.files.rccm_doc ? 'Ton registre du commerce sera vérifié par notre équipe.' : 'Sans registre du commerce : ton dossier sera étudié à partir de ta localisation et de tes pièces.'}</p>` : ''}
         <label class="ins-check"><input type="checkbox" name="atteste" ${S.data.atteste ? 'checked' : ''}><span>J’atteste que ces informations sont exactes.</span></label>
-        <p class="ins-err ins-check-err" aria-live="polite"></p>`;
+        <p class="ins-err ins-check-err" aria-live="polite"></p>
+        <div class="ins-field" data-f="consentCgu"><label class="ins-check"><input type="checkbox" name="consentCgu" ${S.data.consentCgu ? 'checked' : ''}><span>J’accepte les <a href="legal/cgu.html" target="_blank" rel="noopener">conditions générales d’utilisation</a> et la <a href="legal/confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label><p class="ins-err" aria-live="polite"></p></div>`;
     },
   };
   const LABELS = { rccm_doc: 'Registre', id_doc: 'Pièce d’identité', depot: 'Dépôt', photo_boutique: 'Boutique', id_recto: 'Identité recto', id_verso: 'Identité verso', selfie: 'Photo', domicile: 'Domicile', video_moto: 'Vidéo moto', permis_doc: 'Permis', carte_grise: 'Carte grise' };
@@ -288,6 +290,8 @@
     }
     if (step === 'otp' && !d.otpOk) e.otp = 'Entre le code reçu par SMS';
     if (step === 'recap' && !d.atteste) e.atteste = 'Coche la case pour envoyer ton dossier';
+    // consentement actif aux CGU et à la confidentialité (case non pré-cochée), à l'étape finale de chaque parcours
+    if ((step === 'otp' || step === 'recap') && !d.consentCgu) e.consentCgu = 'Coche la case pour accepter les conditions et créer ton compte';
     return e;
   }
   function showErrors(e) {
@@ -428,6 +432,8 @@
     btn.disabled = true; btn.classList.add('loading'); btn.innerHTML = '<span class="ins-spin" aria-hidden="true"></span>Envoi en cours…';
     await wait(reduce() ? 0 : 1200);
     const d = Object.assign({}, S.data);
+    // preuve de l'acceptation : version, date et heure (envoyée avec le dossier et gardée sur le téléphone)
+    d.consentCgu = MP.legal ? MP.legal.record(S.id) : { version: '1.0', acceptedAt: new Date().toISOString() };
     if (S.id === 'menage') {
       // profil du ménage : base de la vérification facultative (photo, zone) faite plus tard
       const prev = (MP.profil && MP.profil.get()) || {};

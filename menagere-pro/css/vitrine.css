@@ -12,7 +12,7 @@
 }
 .vt-tabs::-webkit-scrollbar { display: none; }
 .vt-tab {
-  position: relative; z-index: 1; flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: transparent;
+  position: relative; z-index: 1; flex: none; height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: transparent; /* zone tactile 44 px */
   font-size: 14px; color: var(--nuit); cursor: pointer; white-space: nowrap; transition: color .3s var(--ease-out), transform .2s var(--ease-out);
 }
 .vt-tab.on { color: #fff; font-weight: 600; }

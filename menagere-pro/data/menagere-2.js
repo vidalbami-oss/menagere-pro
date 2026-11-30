@@ -149,7 +149,7 @@ MP.add('menagere', {
       <h1 class="h1">Ton compte</h1>
       <p class="small t-green">Sélectionne une option ci-dessous.</p>
       <div class="field"><label for="m-firstname">Prénom</label><input id="m-firstname" class="input" value="Awa"></div>
-      <div class="field"><label for="m-acc-phone">Téléphone</label><input id="m-acc-phone" class="input" type="tel" value="+225 07 12 34 56 78"></div>
+      <div class="field"><label for="m-acc-phone">Téléphone</label><input id="m-acc-phone" class="input" type="tel" inputmode="tel" autocomplete="tel" value="+225 07 12 34 56 78"></div>
       <a class="card tight" data-go="addresses"><p class="card-title">Tes adresses</p><p class="card-text">Maison • Cocody</p></a>
       <a class="card tight" data-go="money"><p class="card-title">Mobile Money enregistrés</p></a>
       <a class="card tight" data-go="favorites"><p class="card-title">Tes favoris</p></a>
@@ -237,7 +237,8 @@ MP.add('menagere', {
       <a class="back" data-go="account"><img class="icon" src="assets/icons/menagere/back.svg" alt="">Retour</a>
       <h1 class="h1">On est là pour toi</h1>
       <h2 class="h2">Aide • WhatsApp</h2>
-      <p class="p">Écris-nous au +225 01 02 03 04 05. Indique ton numéro de commande pour aller plus vite.</p>
+      <p class="p">Écris-nous au +225 01 02 03 04 05. Indique ton numéro de commande et, pour un paiement, la référence de la transaction.</p>
+      <a class="btn secondary" href="https://wa.me/2250102030405" target="_blank" rel="noopener">Écrire sur WhatsApp</a>
       <a class="card tight" data-go="orders"><p class="card-title">Livraison et paiement</p><p class="card-text">Retrouve le suivi de ta commande.</p></a>
       <p class="p">Démo : aucun message WhatsApp réel n’est envoyé.</p>`,
     actions: `<a class="btn" data-go="orders">Voir mes commandes</a>`,

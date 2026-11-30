@@ -1,0 +1,19 @@
+/* Pages légales : mentions légales, CGU/CGV, confidentialité */
+:root { --vert: #2e8558; --vert-profond: #173826; --vert-pale: #e6f2eb; --nuit: #16241c; --creme: #f6f8f5; --bordure: #dfe6e1; --mangue: #f2a541; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Poppins, system-ui, sans-serif; background: var(--creme); color: var(--nuit); line-height: 1.6; font-size: 16px; }
+a { color: var(--vert-profond); }
+.top { background: var(--vert-profond); color: #fff; padding: 20px 16px; }
+.top a { color: #fff; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 56px; }
+h1 { font-size: 26px; line-height: 34px; margin: 8px 0 4px; }
+h2 { font-size: 19px; line-height: 26px; margin: 28px 0 8px; }
+h3 { font-size: 16px; margin: 18px 0 6px; }
+.meta { color: #5d6b63; font-size: 14px; margin: 0 0 20px; }
+.todo { background: #fff4e0; border: 1px dashed var(--mangue); border-radius: 6px; padding: 0 6px; }
+.note { background: #fff; border: 1px solid var(--bordure); border-radius: 14px; padding: 12px 16px; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+th, td { border: 1px solid var(--bordure); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--vert-pale); }
+nav.legal { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--bordure); font-size: 14px; }
+nav.legal a { min-height: 44px; display: inline-flex; align-items: center; }

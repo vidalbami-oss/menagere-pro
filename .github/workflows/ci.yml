@@ -1,0 +1,70 @@
+# Contrôles automatiques à chaque envoi et pull request.
+# Un échec bloque la fusion (à activer dans GitHub : Settings > Branches > règle sur main, « Require status checks »).
+name: CI sécurité et qualité
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secrets dans le code et l'historique
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  app:
+    name: Application web (écrans, syntaxe, construction)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Écrans et liens (401 écrans attendus, 0 problème)
+        run: node menagere-pro/tools/check.js
+      - name: Syntaxe JavaScript (app, service worker, HQ)
+        run: |
+          for f in menagere-pro/js/*.js menagere-pro/data/*.js menagere-pro/sw.js menagere-pro/tools/*.js pilotage/server.js pilotage/backend/*.js; do
+            node --check "$f" || exit 1
+          done
+      - name: Construction du site publié
+        run: node menagere-pro/tools/build-web.js
+        env:
+          NETLIFY: "1" # pas de ZIP du site en CI
+      - name: Rien de privé dans le site publié
+        run: |
+          set -e
+          test ! -e Menagere-Pro-Web/tools
+          test ! -e Menagere-Pro-Web/.env
+          ! find Menagere-Pro-Web \( -name '*.env*' -o -name '*.pem' -o -name '*.key' -o -name '*.sqlite' \) | grep .
+          ! grep -rIl "BEGIN .*PRIVATE KEY" Menagere-Pro-Web
+          ! grep -rn "<script>" Menagere-Pro-Web --include=*.html
+          test -f Menagere-Pro-Web/legal/cgu.html
+          test -f Menagere-Pro-Web/legal/confidentialite.html
+          test -f Menagere-Pro-Web/legal/mentions-legales.html
+
+  dependances:
+    name: Dépendances vulnérables
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm audit (application Android)
+        working-directory: menagere-pro-android
+        run: npm audit --omit=dev --audit-level=high

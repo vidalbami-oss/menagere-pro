@@ -6,9 +6,9 @@ MP.add('menagere', {
       <a class="back" data-go="welcome"><img class="icon" src="assets/icons/menagere/back.svg" alt="">Retour</a>
       <h1 class="h1">Ton numéro</h1>
       <p class="p">On t’envoie un code de connexion par SMS.</p>
-      <div class="field"><label for="m-phone">Téléphone</label><input id="m-phone" class="input" type="tel" value="+225 07 12 34 56 78"></div>
-      <p class="p">En continuant, tu acceptes les conditions d’utilisation et la confidentialité.</p>`,
-    actions: `<a class="btn" data-go="sms">Recevoir le code</a>`,
+      <div class="field"><label for="m-phone">Téléphone</label><input id="m-phone" class="input" type="tel" inputmode="tel" autocomplete="tel" value="+225 07 12 34 56 78"></div>
+      <div class="consent"><label class="consent-check"><input type="checkbox" id="m-consent"><span>J’accepte les <a href="legal/cgu.html">conditions générales d’utilisation</a> et la <a href="legal/confidentialite.html">politique de confidentialité</a>.</span></label><p class="consent-err" aria-live="polite"></p></div>`,
+    actions: `<a class="btn" data-go="sms" data-needs-consent="m-consent">Recevoir le code</a>`,
   },
 
   'home': {
@@ -48,8 +48,8 @@ MP.add('menagere', {
       <a class="back" data-go="phone"><img class="icon" src="assets/icons/menagere/back.svg" alt="">Retour</a>
       <h1 class="h1">Vérifie ton téléphone</h1>
       <p class="p">Code envoyé au +225 07 12 34 56 78.</p>
-      <div class="otp" style="gap:8px" aria-label="Code reçu par SMS">
-        <input inputmode="numeric" maxlength="1" value="1" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" maxlength="1" value="2" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" maxlength="1" value="3" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" maxlength="1" value="4" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" maxlength="1" value="5" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" maxlength="1" value="6" style="height:56px;border-radius:10px;font-weight:700">
+      <div class="otp" style="gap:8px" role="group" aria-label="Code à 6 chiffres reçu par SMS">
+        <input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Chiffre 1" value="1" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 2" value="2" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 3" value="3" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 4" value="4" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 5" value="5" style="height:56px;border-radius:10px;font-weight:700"><input inputmode="numeric" autocomplete="off" maxlength="1" aria-label="Chiffre 6" value="6" style="height:56px;border-radius:10px;font-weight:700">
       </div>
       <button class="card" data-toast="Nouveau code envoyé par SMS"><p class="card-title">Renvoyer dans 30 s</p><p class="card-text">Tu peux modifier ton numéro.</p></button>`,
     actions: `<a class="btn" data-go="name">Vérifier le code</a>`,
@@ -212,11 +212,17 @@ MP.add('menagere', {
       <a class="back" data-go="slot"><img class="icon" src="assets/icons/menagere/back.svg" alt="">Retour</a>
       <h1 class="h1">Comment tu paies ?</h1>
       <p class="small t-green">Demain • Vendredi 27 nov. • 8 h–10 h</p>
-      <p class="h2">À payer • 7 500 F</p>
+      <div class="card tight pay-sum" aria-label="Détail du montant">
+        <div class="row-between w100"><span>Produits</span><b>7 000 F</b></div>
+        <div class="row-between w100"><span>Livraison</span><b>500 F</b></div>
+        <div class="row-between w100"><span>Frais de service</span><b>0 F</b></div>
+        <div class="row-between w100 pay-total"><span>Total à payer</span><b>7 500 F CFA</b></div>
+      </div>
+      <p class="small">Prix en francs CFA (XOF), taxes comprises. Rien n’est débité avant ta validation sur ton téléphone.</p>
       <a class="card" data-go="pending"><p class="card-title">Orange Money</p><p class="card-text">+225 07 12 34 56 78</p></a>
       <a class="card" data-go="pending"><p class="card-title">MTN MoMo</p></a>
       <a class="card" data-go="pending"><p class="card-title">Wave</p></a>
-      <div class="field"><label for="m-momo">Numéro Mobile Money</label><input id="m-momo" class="input" type="tel" value="+225 07 12 34 56 78"></div>
+      <div class="field"><label for="m-momo">Numéro Mobile Money</label><input id="m-momo" class="input" type="tel" inputmode="tel" autocomplete="tel" value="+225 07 12 34 56 78"></div>
       <p class="p">Démo : aucun débit réel. Ton code secret ne sera jamais demandé ici.</p>`,
     actions: `<a class="btn" data-go="pending">Payer 7 500 F</a>`,
   },
@@ -231,6 +237,9 @@ MP.add('menagere', {
       <span class="badge orange w100">À confirmer</span>
       <p class="p">Ouvre ta demande Mobile Money et valide le paiement de 7 500 F.</p>
       <p class="h2" data-auto-go="paid" data-delay="3000">En attente de confirmation</p>
+      <p class="p pay-wait" data-countdown="300">Tu as <b class="pay-left">5:00</b> pour valider. Sans validation, la demande expire et rien n’est débité ; ton panier est gardé.</p>
+      <p class="small">Tu n’as rien reçu ? Compose le code de ton opérateur (#144# Orange Money, *133# MTN MoMo) ou ouvre l’application Wave.</p>
+      <a class="card tight" data-go="help"><p class="card-title">Débité sans confirmation ?</p><p class="card-text">Contacte l’assistance avec ta référence, on vérifie et on rembourse.</p></a>
       <a class="card" data-go="declined"><p class="card-title">Simuler un paiement refusé</p></a>`,
     actions: `<a class="btn" data-go="paid">J’ai validé le paiement</a>`,
   },
@@ -256,7 +265,9 @@ MP.add('menagere', {
       <h1 class="h1">Paiement refusé</h1>
       <p class="p">Paiement refusé. Vérifie ton solde et réessaie</p>
       <p class="h2">7 500 F non débités</p>
-      <a class="btn secondary" data-go="payment">Changer de moyen de paiement</a>`,
+      <p class="p">Ton panier et ton créneau sont gardés : tu peux réessayer tout de suite.</p>
+      <a class="btn secondary" data-go="payment">Changer de moyen de paiement</a>
+      <a class="card tight" data-go="help"><p class="card-title">Ton compte a quand même été débité ?</p><p class="card-text">Contacte l’assistance : on vérifie et on rembourse.</p></a>`,
     actions: `<a class="btn" data-go="payment">Réessayer</a>`,
   },
 

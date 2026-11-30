@@ -490,3 +490,17 @@ button.card { font: inherit; cursor: pointer; }
   .gm-menu, .gm-menu.open, .gm-veil, .gm-burger span { transition: none; }
   .gm-menu.open .gm-item { animation: none; }
 }
+/* Conformité : liens légaux et case de consentement (js/legal.js) */
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; width: 100%; padding: 16px 12px 24px; font-size: 13px; }
+.legal-links a { color: var(--vert-profond); min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+.consent { width: 100%; }
+.consent-check { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 22px; cursor: pointer; }
+.consent-check input { width: 22px; height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--vert); }
+.consent-check a, .ins-check a { color: var(--vert-profond); font-weight: 600; }
+.consent-err { color: var(--rouge); font-size: 13px; margin: 4px 0 0 34px; min-height: 0; }
+.consent.is-bad .consent-check { color: var(--rouge); }
+/* Paiement : détail du montant avant de payer */
+.pay-sum { gap: 6px; }
+.pay-sum .row-between { font-size: 15px; }
+.pay-sum .pay-total { border-top: 1px solid var(--bordure); padding-top: 8px; margin-top: 2px; font-size: 17px; color: var(--vert-profond); }
+.pay-wait a { color: var(--vert-profond); font-weight: 600; text-decoration: underline; cursor: pointer; }
