@@ -115,6 +115,8 @@ fs.writeFileSync(path.join(WEB, 'LISEZMOI-HEBERGEMENT.txt'), `MÉNAGÈRE PRO —
 Ce dossier est le site complet. Il doit être servi en HTTPS pour que l'application
 s'installe sur les téléphones (PWA) et fonctionne hors connexion.
 
+En ligne : https://menagere-pro.vercel.app (Vercel, mis à jour à chaque envoi sur main)
+
 Mise en ligne rapide (gratuite) :
 - Netlify : https://app.netlify.com/drop  → glisser le dossier Menagere-Pro-Web (ou le ZIP).
 - Vercel  : « vercel deploy » dans ce dossier.
