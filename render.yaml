@@ -1,0 +1,49 @@
+# Render Blueprint : serveur du centre de pilotage HQ (pilotage/server.js).
+# Render > New > Blueprint > dépôt vidalbami-oss/menagere-pro : ce fichier crée le service et son disque.
+# L'interface HQ est sur Vercel (https://menagere-pro-hq.vercel.app) ; l'app sur https://menagere-pro.vercel.app.
+services:
+  - type: web
+    name: menagere-pro-hq-api
+    runtime: docker
+    rootDir: pilotage
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt          # région la plus proche d'Abidjan proposée par Render
+    plan: starter              # un disque permanent exige une offre payante
+    autoDeploy: true           # mis à jour à chaque envoi sur main
+    branch: main
+    healthCheckPath: /api/health
+    buildFilter:
+      paths:
+        - pilotage/**
+    disk:
+      name: hq-data            # base SQLite, pièces téléversées, secret serveur
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /data
+      - key: DEMO_OPERATORS
+        value: "0"
+      - key: TRUST_PROXY
+        value: "1"             # proxy de Render devant le serveur
+      - key: CORS_ORIGINS
+        value: https://menagere-pro-hq.vercel.app,https://menagere-pro.vercel.app
+      - key: PUBLIC_URL
+        value: https://menagere-pro-hq-api.onrender.com
+      - key: ADMIN_EMAIL
+        value: admin@menagerepro.ci
+      # secrets générés par Render au premier déploiement (visibles dans Environment)
+      - key: APP_KEY
+        generateValue: true
+      - key: SERVER_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      # à renseigner à la création (laisser vide si pas encore prêt)
+      - key: SECURITY_ALERT_WEBHOOK_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false            # vide : mot de passe généré et affiché une fois dans les journaux
