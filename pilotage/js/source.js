@@ -4,19 +4,22 @@
      2. jeton opérateur (sessionStorage) → GET /api/me ; absent ou expiré → écran de connexion ;
      3. GET /api/state → remplace PL.db (données réelles, filtrées par le périmètre de l'opérateur) ;
      4. flux temps réel : ticket signé (60 s, usage unique) puis SSE /api/stream?ticket=…&after=<seq>
-        ou WebSocket /api/ws (PILOTAGE_CONFIG.transport = 'ws') ou sondage REST /api/events?after= ('poll').
+        ou WebSocket /api/ws (PILOTAGE_CONFIG.transport = 'ws') ou sondage REST /api/events?after= ('poll', défaut :
+        seul transport possible sur Vercel ; il rapporte aussi l'audit, les décisions des autres opérateurs, les alertes AML
+        et la présence, lus en base, à partir des curseurs fournis par /api/state).
    Chaque événement de l'app : ligne de fil immédiate (libellé fourni par le serveur) + rechargement de l'état
    regroupé (350 ms) → tableaux et indicateurs exacts sans recharger la page.
    Coupure : reconnexion avec délai croissant ; au retour, l'état est rechargé puis le flux reprend après le dernier seq.
    Décisions : POST /api/decisions ; refus (403, 409, 422) renvoyés tels quels ; réseau coupé → file locale (pl.outbox). */
 (function () {
   const PL = window.PL;
-  const cfg = Object.assign({ transport: 'sse', pollMs: 3000 }, window.PILOTAGE_CONFIG || {});
+  const cfg = Object.assign({ transport: 'poll', pollMs: 3000 }, window.PILOTAGE_CONFIG || {});
   const base = cfg.relay == null ? null : String(cfg.relay).replace(/\/$/, '');
   const state = (PL.link = { status: 'connecting', app: 0, transport: cfg.transport, outbox: 0, last: 0 });
   const set = (s) => { state.status = s; PL.emit('link', state); };
   const TOKEN = 'pl.token';
   let token = sessionStorage.getItem(TOKEN), seq = 0, retry = 0, closer = null;
+  const cur = { audit: null, decision: null, aml: null }; // curseurs du sondage (null : pas encore connus)
   PL.mode = 'init'; PL.me = null;
 
   /* ---------- Appels API ---------- */
@@ -72,7 +75,11 @@
     if (refreshing) return refreshing;
     refreshing = (async () => {
       const r = await api('/api/state');
-      if (r.ok) { seq = Math.max(seq, r.body.seq || 0); PL.loadState(r.body); state.app = (r.body.presence || {}).app || 0; PL.loaded = true; PL.loadError = null; PL.emit('link', state); }
+      if (r.ok) {
+        seq = Math.max(seq, r.body.seq || 0);
+        const c = r.body.cursors || {};
+        ['audit', 'decision', 'aml'].forEach((k) => { if (c[k] != null) cur[k] = Math.max(cur[k] || 0, c[k]); });
+        PL.loadState(r.body); state.app = (r.body.presence || {}).app || 0; PL.loaded = true; PL.loadError = null; PL.emit('link', state); }
       else if (r.status !== 401) { PL.loadError = (r.body && r.body.error) || `erreur ${r.status}`; PL.emit('load-error', PL.loadError); }
     })().finally(() => { refreshing = null; });
     return refreshing;
@@ -113,10 +120,19 @@
       onMessage('hello', {});
       (async function loop() {
         while (!stop) {
-          const r = await api(`/api/events?after=${seq}`).catch(() => null);
-          if (!r || !r.ok) { if (!stop) lost(); return; }
-          (r.body.events || []).forEach((ev) => { ev.feed = ev.feed || { title: ev.type, text: '', role: ev.role }; onMessage('app-event', ev); });
-          if (r.body.presence) { state.app = r.body.presence.app; PL.emit('link', state); }
+          const q = ['audit', 'decision', 'aml'].filter((k) => cur[k] != null).map((k) => `&${k}=${cur[k]}`).join('');
+          const r = await api(`/api/events?after=${seq}${q}`).catch(() => null);
+          if (stop) return;
+          if (!r || !r.ok) { lost(); return; }
+          const b = r.body, c = b.cursors || {};
+          (b.events || []).forEach((ev) => { ev.feed = ev.feed || { title: ev.type, text: '', role: ev.role }; onMessage('app-event', ev); });
+          (b.audit || []).forEach((a) => { cur.audit = Math.max(cur.audit || 0, a.seq); onMessage('audit', a); });
+          if (!b.audit && c.audit != null && cur.audit != null && c.audit > cur.audit) { cur.audit = c.audit; soon(); }
+          (b.decisions || []).forEach((d) => onMessage('decision', d));
+          if (c.decision != null) cur.decision = Math.max(cur.decision || 0, c.decision);
+          if (b.aml && b.aml.length) onMessage('aml', { kind: 'alerte', ids: b.aml, at: Date.now() });
+          if (c.aml != null) cur.aml = Math.max(cur.aml || 0, c.aml);
+          if (b.presence) { state.app = b.presence.app; PL.emit('link', state); }
           await new Promise((res) => setTimeout(res, cfg.pollMs));
         }
       })();

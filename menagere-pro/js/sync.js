@@ -4,19 +4,23 @@
             listes magiques (texte, mode utilisé, photo jointe), changements de profil.
    Reçoit : décisions des opérateurs (dossier validé, refusé, pièces demandées ; identité vérifiée ou à refaire) → notification ;
             une boutique validée accède alors à ses grossistes.
-   Adresse du relais : MP_CONFIG.pilotage.endpoint ; vide = automatique en développement local
-   (http://localhost:5180), désactivé ailleurs. Sans relais joignable, rien n'est bloqué : les envois échouent en silence.
-   Authentification : en-tête X-App-Key (MP_CONFIG.pilotage.appKey). Pièces : MP.sync.upload(blob, { ref, label }).
+   Adresse du relais : MP_CONFIG.pilotage.endpoint (HQ en production : https://menagere-pro-hq.vercel.app).
+   En développement local (page servie sur localhost avec un port, hors APK) : http://localhost:5180 et la clé
+   « dev-app-key » du serveur lancé avec « node server.js --dev », jamais le HQ de production.
+   Sans relais joignable, rien n'est bloqué : les envois échouent en silence.
+   Authentification : en-tête X-App-Key (MP_CONFIG.pilotage.appKey, publique par nature : elle est dans l'app).
+   Pièces : MP.sync.upload(blob, { ref, label }) ; au-delà de 3,5 Mo, envoi en morceaux (une requête vers une fonction
+   Vercel est limitée à 4,5 Mo) : POST /api/uploads?…&size=<total>, puis POST /api/uploads/<id>?part=1, 2, …
    Principe : on observe les écritures de stockage local de l'app (aucun autre module n'est modifié). */
 (function () {
   const MP = window.MP;
   const cfg = (window.MP_CONFIG && window.MP_CONFIG.pilotage) || {};
   // l'APK (Capacitor) est aussi servi sur « localhost » : pas de relais automatique sur le téléphone
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !window.Capacitor && location.port !== '';
-  const BASE = (cfg.endpoint || (local ? `http://${location.hostname === '[::1]' ? 'localhost' : location.hostname}:5180` : '')).replace(/\/$/, '');
-  if (!BASE || !window.fetch) { MP.sync = { enabled: false, emit() {}, upload: async () => null }; return; }
+  const BASE = (local ? `http://${location.hostname === '[::1]' ? 'localhost' : location.hostname}:5180` : (cfg.endpoint || '')).replace(/\/$/, '');
   // clé du canal application (X-App-Key) : en production, préférer le webhook signé depuis le back-end de l'app
-  const KEY = cfg.appKey || 'dev-app-key';
+  const KEY = local ? 'dev-app-key' : (cfg.appKey || '');
+  if (!BASE || !KEY || !window.fetch) { MP.sync = { enabled: false, emit() {}, upload: async () => null }; return; }
 
   const queue = []; let timer = 0, failures = 0;
   const role = () => (MP.store && MP.store.role) || null;
@@ -104,13 +108,30 @@
   }
   listen();
   emit('session', { role: role(), ua: navigator.userAgent.slice(0, 80) });
-  /* Téléversement d'une pièce (photo, PDF, vidéo de la moto) → identifiant de fichier côté HQ, ou null */
+  /* Téléversement d'une pièce (photo, PDF, vidéo de la moto) → identifiant de fichier côté HQ, ou null.
+     Morceaux de 3,5 Mo au plus, chacun réessayé 3 fois ; la pièce n'existe côté HQ qu'une fois complète. */
+  const CHUNK = 3.5 * 1048576;
+  async function post(url, body, type) {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': type, 'X-App-Key': KEY }, body });
+        if (r.ok) return r.json();
+        if (r.status < 500 && r.status !== 429) return null; // refus définitif (type, taille, quota)
+      } catch (_) { /* réseau : nouvel essai */ }
+      await new Promise((res) => setTimeout(res, 1500 * (i + 1)));
+    }
+    return null;
+  }
   async function upload(blob, { ref = '', label = 'Pièce' } = {}) {
-    try {
-      const r = await fetch(`${BASE}/api/uploads?ref=${encodeURIComponent(ref)}&label=${encodeURIComponent(label)}`, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream', 'X-App-Key': KEY }, body: blob });
-      if (!r.ok) return null;
-      return (await r.json()).id || null;
-    } catch (_) { return null; }
+    const type = blob.type || 'application/octet-stream';
+    const first = await post(`${BASE}/api/uploads?ref=${encodeURIComponent(ref)}&label=${encodeURIComponent(label)}&size=${blob.size}`, blob.slice(0, CHUNK, type), type);
+    if (!first || !first.id) return null;
+    let r = first;
+    for (let n = 1, off = CHUNK; !r.complete && off < blob.size; n++, off += CHUNK) {
+      r = await post(`${BASE}/api/uploads/${first.id}?part=${n}`, blob.slice(off, off + CHUNK, type), type);
+      if (!r || !r.ok) return null;
+    }
+    return r.complete ? first.id : null;
   }
   MP.sync = { enabled: true, base: BASE, emit, upload };
 })();

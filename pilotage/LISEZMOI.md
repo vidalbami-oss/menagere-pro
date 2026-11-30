@@ -7,13 +7,16 @@ La conformité est décrite dans [KYC-AML.md](KYC-AML.md) : vérification d'iden
 ## Lancer
 
 ```
+npm ci
 node server.js --dev
 ```
 
-- **Prérequis** : Node 22.5 ou plus récent (Node 24 recommandé). Aucune dépendance npm : SQLite est intégré à Node (`node:sqlite`).
+- **Prérequis** : Node 22 ou plus récent (Node 24 recommandé). Dépendances : `pg` (PostgreSQL), `@electric-sql/pglite` (PostgreSQL local, en WebAssembly), `@vercel/blob` et `@vercel/functions`.
 - **Adresse** : http://localhost:5180
-- **Premier démarrage** : la base `data/hq.sqlite` est créée, et les comptes opérateurs sont affichés une seule fois dans la console (voir `ADMIN_PASSWORD` et `DEMO_OPERATORS`).
+- **Base locale** : sans `DATABASE_URL`, la base est PGlite, dans `data/pglite/` (même dialecte SQL que la production). `DB_MEMORY=1` : base en mémoire, effacée à l'arrêt. L'ancienne base `data/hq.sqlite` n'est plus lue.
+- **Premier démarrage** : en développement, les comptes opérateurs sont affichés une seule fois dans la console (voir `ADMIN_PASSWORD` et `DEMO_OPERATORS`). En production, aucun mot de passe n'est jamais affiché (voir « En ligne »).
 - **Mode démo** : `?demo=1`, ou automatiquement si le serveur ne répond pas. Les données sont simulées et un bandeau l'indique clairement.
+- **Tests** : `node tools/e2e.js` (serveur local, base en mémoire) ; contre un déploiement, voir l'en-tête du fichier.
 
 ## Architecture
 
@@ -21,28 +24,33 @@ node server.js --dev
  Application Ménagère Pro (PWA / APK)          Back-end de l'app (à venir)
    js/sync.js                                      │
    ├─ POST /api/events      (X-App-Key) ──┐        │ POST /api/webhooks/app  (X-MP-Signature HMAC)
-   ├─ POST /api/uploads     (X-App-Key) ──┤        │
+   ├─ POST /api/uploads     (X-App-Key) ──┤        │   (fichiers > 3,5 Mo : en morceaux)
    └─ SSE /api/stream?client=app ◀─┐      ▼        ▼
-                                   │   ┌──────────────────────────────────────────────┐
-                                   │   │ server.js (Node, sans dépendance)            │
-                                   │   │  validation → déduplication (events.id)      │
-                                   │   │  → journal « events » (seq) → projection SQL │
-                                   └───┤  décisions : RBAC + périmètre → audit chaîné │──▶ webhook sortant APP_WEBHOOK_URL
-                                       │  SQLite (node:sqlite) · fichiers data/uploads│    (signé, nouvelles tentatives)
-                                       └──────────────┬───────────────────────────────┘
-                                                      │ SSE /api/stream?ticket=…&after=seq  ou  WebSocket /api/ws
+                                   │   ┌────────────────────────────────────────────────┐
+                                   │   │ backend/http.js : api/index.js (Vercel)        │
+                                   │   │                ou server.js (Node local)       │
+                                   │   │  validation → déduplication (events.id)        │
+                                   │   │  → journal « events » (seq) → projection SQL   │
+                                   └───┤  décisions : RBAC + périmètre → audit chaîné   │──▶ webhook sortant APP_WEBHOOK_URL
+                                       │  PostgreSQL (Neon ; PGlite en local)           │    (signé, nouvelles tentatives)
+                                       │  pièces : Vercel Blob privé (disque en local)  │
+                                       └──────────────┬─────────────────────────────────┘
+                                                      │ sondage GET /api/events?after=&audit=&decision=&aml= (~3 s)
                                                       ▼
                                        HQ (PWA) : js/source.js → PL.loadState / feedServer / pushAudit → js/app.js
 ```
 
 **Fiabilité du temps réel**
-- **Déduplication** : chaque événement porte un `id` unique, inséré avec `INSERT OR IGNORE`. Un doublon (nouvel essai réseau, double canal) est ignoré ; la réponse indique `duplicates`.
-- **Ordre et reprise** : le serveur numérote chaque événement reçu (`seq`). Le flux SSE envoie `id: <seq>` ; à la reconnexion, le navigateur renvoie `Last-Event-ID`, ou HQ passe `?after=<seq>`, et les événements manqués sont rejoués avant le direct.
-- **Reconnexion** : délai croissant (1,5 s à 20 s). À chaque retour, HQ recharge `GET /api/state`, la source de vérité, puis reprend le flux.
+- **Aucun état en mémoire** : sur Vercel, chaque requête peut tomber sur une autre instance. Sessions, compteurs du bouclier, bannissements, présence et décisions à diffuser sont en base.
+- **Déduplication** : chaque événement porte un `id` unique (`ON CONFLICT DO NOTHING`). Un doublon (nouvel essai réseau, double canal) est ignoré ; la réponse indique `duplicates`.
+- **Ordre et reprise** : chaque événement reçu est numéroté (`seq`), sous un verrou PostgreSQL : les numéros sont validés dans l'ordre, et un client qui lit « après n » ne saute rien. HQ sonde `GET /api/events?after=<seq>` environ toutes les 3 s.
+- **Sondage** : la même requête rapporte les lignes d'audit (`audit=`), les décisions des autres opérateurs (`decision=`), les nouvelles alertes AML (`aml=`) et la présence. Les curseurs de départ viennent de `GET /api/state` (`cursors`).
+- **Application** : `GET /api/stream?client=app` est un flux SSE qui lit la table `app_decisions` toutes les 3 s. Il se ferme de lui-même avant la durée maximale d'une fonction (50 s), et `EventSource` se reconnecte avec `Last-Event-ID`.
+- **Reconnexion** : délai croissant (1,5 s à 20 s). À chaque retour, HQ recharge `GET /api/state`, la source de vérité, puis reprend le sondage.
 - **Mise à jour sans rechargement** : chaque événement ajoute aussitôt une ligne au fil (libellé calculé par le serveur). L'état complet est rechargé, regroupé toutes les 350 ms : tableaux et indicateurs restent exacts.
 - **Hors ligne** : la PWA détecte le hors ligne et affiche un bandeau. Les décisions attendent dans une file locale (`pl.outbox`) et partent seules au retour du réseau. Les refus du serveur sont signalés.
 - **Service worker** : `sw.js` garde l'interface en cache et ne met jamais `/api/` en cache.
-- **Transports** (`js/config.js`) : `sse` (défaut), `ws` (WebSocket RFC 6455 intégré) ou `poll` (`GET /api/events?after=`).
+- **Transports** (`js/config.js`) : `poll` (défaut, seul possible sur Vercel), et pour le serveur Node local seulement : `sse` ou `ws` (WebSocket RFC 6455 intégré).
 
 ## Sécurité
 
@@ -51,7 +59,7 @@ node server.js --dev
 - Jeton porteur aléatoire, dont seule l'empreinte SHA-256 est en base ; durée `TOKEN_TTL_H`.
 - Connexion limitée à 5 essais par minute et par adresse IP. Les échecs sont audités.
 
-**Flux en direct** : `EventSource` et `WebSocket` ne pouvant pas envoyer d'en-tête, HQ obtient d'abord un ticket signé (`POST /api/auth/stream-ticket`), valable 60 s et utilisable une seule fois.
+**Flux en direct (serveur local)** : `EventSource` et `WebSocket` ne pouvant pas envoyer d'en-tête, HQ obtient d'abord un ticket signé (`POST /api/auth/stream-ticket`), valable 60 s et utilisable une seule fois (usage vérifié en base). Sur Vercel, le sondage passe par l'en-tête `Authorization` habituel.
 
 **RBAC**
 
@@ -88,13 +96,16 @@ node server.js --dev
 
 **Fichiers**
 - Types autorisés : jpeg, png, webp, heic, pdf, mp4, mov, webm. Taille par type (`UPLOAD_MAX_IMAGE_MB`, `UPLOAD_MAX_PDF_MB`, `MAX_UPLOAD_MB` pour la vidéo), empreinte SHA-256 enregistrée.
-- Quotas : espace total `UPLOAD_QUOTA_MB` (507 au-delà), volume par IP sur 24 h `UPLOAD_IP_DAILY_MB` (429). Les pièces jamais rattachées à un dossier sont supprimées après `UPLOAD_ORPHAN_H` heures (au démarrage puis toutes les heures).
-- Lecture par liens signés et expirants (`/api/files/<id>?exp=&sig=`, 6 h), avec prise en charge de `Range` pour la vidéo.
+- Quotas : espace total `UPLOAD_QUOTA_MB` (507 au-delà), volume par IP sur 24 h `UPLOAD_IP_DAILY_MB` (429, compté en base). Les pièces jamais rattachées à un dossier, ou jamais terminées, sont supprimées après `UPLOAD_ORPHAN_H` heures (maintenance horaire).
+- Stockage **privé** : Vercel Blob en accès `private` (magasin privé, `BLOB_READ_WRITE_TOKEN`), sinon `data/uploads` en local. Le chemin de stockage est aléatoire et jamais envoyé au navigateur.
+- Envoi en morceaux : une requête vers une fonction Vercel est limitée à 4,5 Mo. Au-delà de 3,5 Mo, l'app envoie `POST /api/uploads?…&size=<total>` puis `POST /api/uploads/<id>?part=1, 2…`. La pièce n'est lisible qu'une fois complète.
+- Lecture seulement par liens signés et expirants (`/api/files/<id>?exp=&sig=`, 6 h) : le serveur relit la pièce dans le stockage privé. `Range` est pris en charge pour la vidéo.
 
 **En-têtes HTTP** : `Content-Security-Policy` (`self`), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, HSTS en production, et CORS piloté par `CORS_ORIGINS` (`*` refusé en production).
 
 **Bouclier (blocage automatique et alertes)** — `backend/shield.js`, `backend/alerts.js`
-- Adresse IP : `X-Forwarded-For` ignoré, sauf derrière `TRUST_PROXY` proxys de confiance.
+- Compteurs (débit, échecs, alertes) en base (`security_hits`), partagés par toutes les instances, comme la liste noire (`security_bans`).
+- Adresse IP : sur Vercel, `X-Real-IP` posé par Vercel ; ailleurs `X-Forwarded-For` ignoré, sauf derrière `TRUST_PROXY` proxys de confiance.
 - Verrouillage `LOCK_MINUTES` après `LOGIN_MAX_FAILS` échecs : connexion (par IP **et** par compte, même réponse que l'e-mail existe ou non, scrypt factice pour les e-mails inconnus), clé application, ticket de flux, lien de fichier signé.
 - Requêtes suspectes bloquées avant la logique métier : scan (`.env`, `wp-admin`, `.git`, `*.php`…), injection SQL, XSS, remontée de dossiers, commandes système, dans l'adresse, les en-têtes et les corps JSON. Un événement de l'app piégé est refusé seul (sans bannissement : les IP mobiles sont partagées).
 - Bannissement : `BAN_STRIKES` alertes critiques en 10 min → IP bannie `BAN_MINUTES` (403 partout, gardé en base dans `security_bans`, survit au redémarrage). `SECURITY_ALLOWLIST` n'est jamais banni.
@@ -113,6 +124,10 @@ Le schéma complet est dans `backend/schema.sql`, et les types dans `backend/typ
 | Dossiers | `dossiers` (statut, contrôles, décision), avec une table par profil : `grossistes` (GPS, `rccm` facultatif, `rccm_verifie`, par qui, quand), `boutiques` + `articles` (photo, prix, prix de référence, contrôle), `menages` (téléphone unique, `otp_valide`, photo, zone, dernier mode de Liste Magique), `preparateurs`, `livreurs` (vidéo de la moto, durée) |
 | Activité | `lots`, `disponibilites`, `prix_modifies`, `ruptures` (prévenus, acceptés, retirés), `listes_magiques` (texte, photo JPEG, scan, dictée), `commandes`, `notifications`, `chat_messages` (rôles seulement, numéros masqués), `accuses_reception` (sonnerie des commandes) |
 | Équipe | `operateurs`, `sessions`, `audit`, `sortie_webhooks` |
+| Pièces | `fichiers`, `fichier_parts` (morceaux et chemin privé dans le stockage) |
+| Temps réel | `app_decisions` (décisions lues par le flux de l'app), `presence` |
+| Bouclier | `security_logs`, `security_bans`, `security_hits` |
+| Technique | `hq_meta` (version du schéma, dernières maintenances) |
 
 ## Points d'entrée
 
@@ -121,7 +136,8 @@ Le schéma complet est dans `backend/schema.sql`, et les types dans `backend/typ
 | Méthode et route | Authentification | Rôle |
 |---|---|---|
 | `POST /api/events` | `X-App-Key` | Lot d'événements (200 maximum) → `{ received, duplicates, rejected }` |
-| `POST /api/uploads?ref=&label=` | `X-App-Key` | Corps brut, `Content-Type` = type du fichier → `{ id }` |
+| `POST /api/uploads?ref=&label=[&size=]` | `X-App-Key` | Corps brut (fichier ou 1er morceau), `Content-Type` = type du fichier → `{ id, complete, next }` |
+| `POST /api/uploads/<id>?part=n` | `X-App-Key` | Morceau suivant (4,4 Mo au plus sur Vercel) |
 | `POST /api/webhooks/app` | `X-MP-Signature` | Événements poussés par le back-end de l'app |
 | `GET /api/stream?client=app&key=` | clé | Décisions en direct pour l'application |
 
@@ -132,10 +148,11 @@ Le schéma complet est dans `backend/schema.sql`, et les types dans `backend/typ
 | `POST /api/auth/login` | `{ email, password }` → `{ token, expiresAt, me }` |
 | `POST /api/auth/logout` · `GET /api/me` | Fin de session · profil courant |
 | `POST /api/auth/stream-ticket` | Ticket de flux (60 s, usage unique) |
-| `GET /api/stream?ticket=&after=` | Flux SSE |
-| `GET /api/ws?ticket=&after=` | Flux WebSocket |
-| `GET /api/state` | État complet filtré par périmètre (forme de l'interface) |
-| `GET /api/events?after=seq` | Événements après `seq` (reprise, transport `poll`) |
+| `GET /api/stream?ticket=&after=` | Flux SSE (serveur local seulement) |
+| `GET /api/ws?ticket=&after=` | Flux WebSocket (serveur local seulement) |
+| `GET /api/state` | État complet filtré par périmètre (forme de l'interface), avec `cursors` |
+| `GET /api/events?after=&audit=&decision=&aml=` | Sondage : événements, audit, décisions, alertes AML, présence |
+| `GET /api/cron/maintenance` | Tâche planifiée Vercel (`Authorization: Bearer CRON_SECRET`) |
 | `POST /api/decisions` | `{ target, action, checks?, reason?, articleId?, ok? }` ; actions `valider`, `demander`, `refuser`, `rccm`, `article`, `alerte` |
 | `GET /api/audit?operateur=&action=&since=&limit=` | Journal d'audit |
 | `GET /api/audit/verify` | Intégrité de la chaîne |
@@ -168,44 +185,41 @@ curl -X POST http://localhost:5180/api/decisions -H "Authorization: Bearer $TOKE
 
 ## Variables d'environnement
 
-Voir `.env.example` : `PORT`, `DATA_DIR`, `DB_FILE`, `MAX_UPLOAD_MB`, `SERVER_SECRET`, `CORS_ORIGINS`, `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_URL`, `APP_WEBHOOK_SECRET`, `TOKEN_TTL_H`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_OPERATORS`, quotas de pièces (`UPLOAD_*`) et bouclier (`TRUST_PROXY`, `LOGIN_MAX_FAILS`, `LOCK_MINUTES`, `BAN_STRIKES`, `BAN_MINUTES`, `API_RATE_PER_MIN`, `SECURITY_ALLOWLIST`, `SECURITY_ALERT_WEBHOOK_URL`, `SECURITY_ALERT_WEBHOOK_SECRET`, `SECURITY_ALERT_MIN`).
+Voir `.env.example` : `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `PORT`, `DATA_DIR`, `MAX_UPLOAD_MB`, `SERVER_SECRET`, `CORS_ORIGINS`, `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_URL`, `APP_WEBHOOK_SECRET`, `TOKEN_TTL_H`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_OPERATORS`, quotas de pièces (`UPLOAD_*`) et bouclier (`TRUST_PROXY`, `LOGIN_MAX_FAILS`, `LOCK_MINUTES`, `BAN_STRIKES`, `BAN_MINUTES`, `API_RATE_PER_MIN`, `SECURITY_ALLOWLIST`, `SECURITY_ALERT_WEBHOOK_URL`, `SECURITY_ALERT_WEBHOOK_SECRET`, `SECURITY_ALERT_MIN`).
 
-Le serveur est en mode production par défaut : sans `NODE_ENV=development` (ou `node server.js --dev`), il refuse de démarrer sans vraie `APP_KEY`. En local : `node server.js --dev` (clé `dev-app-key`, opérateurs de démonstration). En production, le serveur refuse aussi de démarrer avec `CORS_ORIGINS=*`, avec la clé `APP_KEY` par défaut, ou avec `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file).
+Le serveur est en mode production par défaut : sans `NODE_ENV=development` (ou `node server.js --dev`), il refuse de démarrer sans vraie `APP_KEY`. En local : `node server.js --dev` (clé `dev-app-key`, opérateurs de démonstration). En production, il refuse aussi `CORS_ORIGINS=*`, la clé `APP_KEY` par défaut, et `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file). Sur Vercel s'ajoutent `SERVER_SECRET` (32 caractères minimum, le même pour toutes les instances), `DATABASE_URL` et `BLOB_READ_WRITE_TOKEN` : s'il en manque un, l'API répond 503 et la raison est écrite dans les journaux.
 
 Côté application, `menagere-pro/js/config.js` contient :
-- `pilotage.endpoint` : adresse de HQ, automatique en local ;
-- `pilotage.appKey` : doit être égal à `APP_KEY`.
+- `pilotage.endpoint` : `https://menagere-pro-hq.vercel.app` (en local, `js/sync.js` utilise `http://localhost:5180` et `dev-app-key`) ;
+- `pilotage.appKey` : égal à `APP_KEY`. Cette clé est publique par nature, puisqu'elle est livrée dans l'app (faille C1 connue) ; elle n'est pas un secret.
 
-## En ligne
+## En ligne (Vercel, projet menagere-pro-hq)
 
-- **Interface** : https://menagere-pro-hq.vercel.app (Vercel, reconstruite à chaque envoi sur `main`). `tools/build-front.js` n'y publie que l'interface (jamais `server.js`, `backend/`, `data/`, `.env`).
-- **Sans serveur**, l'interface publiée affiche « Serveur indisponible » : aucune donnée fictive n'est jamais montrée en ligne (simulation et mode démo réservés au local).
-- **Serveur** : pas encore hébergé. Il lui faut un hébergeur avec disque permanent (base SQLite et pièces) : le `Dockerfile` de ce dossier sert pour Fly.io, Railway, un VPS… Une fois en ligne :
-  1. côté serveur : `PUBLIC_URL=<adresse du serveur>`, `CORS_ORIGINS=https://menagere-pro-hq.vercel.app,https://menagere-pro.vercel.app`, `TRUST_PROXY`, `APP_KEY` et les secrets (voir `.env.example`) ;
-  2. côté Vercel, projet **menagere-pro-hq** : variable `HQ_API_URL=<adresse du serveur>` (https), puis redéployer ;
-  3. côté application : `menagere-pro/js/config.js` → `pilotage.endpoint` et `pilotage.appKey`.
+- **Adresse** : https://menagere-pro-hq.vercel.app sert l'interface (statique, `public-hq/`, construite par `tools/build-front.js`) **et** l'API (`api/index.js`, une seule fonction, toutes les routes `/api/*`, région `fra1`). L'interface appelle l'API sur sa propre origine : pas de CORS pour elle.
+- **Base** : Neon (Marketplace Vercel), variable `DATABASE_URL`. Le schéma est appliqué par le serveur au premier appel (puis à chaque nouvelle version de `SCHEMA_VERSION`).
+- **Pièces** : magasin Vercel Blob **privé**, variable `BLOB_READ_WRITE_TOKEN`.
+- **Maintenance** : au fil des requêtes (webhooks en attente chaque minute, purges toutes les 10 min, pièces orphelines chaque heure), plus une tâche planifiée quotidienne (`crons` dans `vercel.json`, `CRON_SECRET`).
+- **Premier opérateur** : aucun mot de passe n'est généré ni écrit dans les journaux en production. Depuis le dossier `pilotage` :
+  ```
+  vercel env pull .env.production.local --environment=production
+  node --env-file=.env.production.local backend/admin.js super <email> "Nom affiché"
+  ```
+  Le mot de passe se saisit masqué (12 caractères minimum). Supprimer ensuite `.env.production.local` (secrets ; jamais commité). Autre possibilité : `ADMIN_PASSWORD` (12 caractères minimum) dans les variables du projet, lu une seule fois sur une base vide.
+- **Sans base ou sans configuration**, l'interface affiche « Serveur indisponible » : aucune donnée fictive n'est jamais montrée en ligne (simulation et mode démo réservés au local).
+- **Docker** : le `Dockerfile` reste valable pour un autre hébergeur (PGlite sur disque si `DATABASE_URL` est vide).
 
 ## Mise en production
 
-1. Héberger derrière HTTPS : reverse proxy avec en-têtes SSE non mis en mémoire tampon (`X-Accel-Buffering: no` est déjà envoyé) et WebSocket autorisé.
-2. Réserver l'accès HQ au réseau de l'équipe (VPN ou liste d'adresses IP), avec `CORS_ORIGINS` limité aux deux domaines.
-3. Définir `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_SECRET` et `ADMIN_PASSWORD` ; `DEMO_OPERATORS=0` ; `TRUST_PROXY` (nombre de proxys) et `SECURITY_ALERT_WEBHOOK_URL`.
-4. Sauvegarder `DATA_DIR` (base et pièces). Une instance suffit : SQLite en WAL et la diffusion en mémoire supposent un seul processus.
-
-**Passage à PostgreSQL ou Supabase** (plusieurs instances, volume élevé)
-- **Base** : `schema.sql` se transpose directement (`BIGSERIAL`, `JSONB`, `TIMESTAMPTZ` si souhaité). La couche `backend/db.js` (fonctions `all`, `get`, `run`, `tx`) est la seule à réécrire, par exemple avec `pg`.
-- **Diffusion entre instances** : `LISTEN/NOTIFY` PostgreSQL ou Redis pub/sub, derrière `realtime.broadcast`.
-- **Supabase** :
-  - *Realtime* peut remplacer SSE et WebSocket ;
-  - les règles *Row Level Security* reprennent `can()` et `inScope()` ;
-  - *Storage* (URL signées) remplace `data/uploads` ;
-  - *Auth* gère les opérateurs.
-
-  Le contrat des événements (`types.d.ts`) et des décisions reste identique ; l'application ne change que `pilotage.endpoint`.
+1. Réserver l'accès HQ à l'équipe (protection Vercel, VPN ou liste d'adresses IP) ; `CORS_ORIGINS` limité aux origines de l'app (`https://menagere-pro.vercel.app`, `https://localhost` pour l'APK).
+2. Définir `APP_KEY`, `SERVER_SECRET`, `CRON_SECRET` ; si besoin `WEBHOOK_SECRET`, `APP_WEBHOOK_URL` + `APP_WEBHOOK_SECRET`, `SECURITY_ALERT_WEBHOOK_URL`. `DEMO_OPERATORS=0`.
+3. Sauvegardes : celles de Neon (restauration à un instant donné) ; les pièces restent dans Vercel Blob.
+4. Le contrat des événements (`types.d.ts`) et des décisions est inchangé ; l'application ne connaît que `pilotage.endpoint` et `pilotage.appKey`.
 
 ## Tests réalisés
 
-Ces tests ont été joués sur une base de test séparée (port 5191), en développement :
+`node tools/e2e.js` (aussi lancé par la CI) rejoue le parcours complet sur PostgreSQL (PGlite) : événements de l'app et déduplication, événement piégé refusé, photo et vidéo de 9 Mo envoyée en morceaux, relecture signée à l'identique, lecture partielle à cheval sur deux morceaux, lien falsifié (403), connexion, état, décisions (422, 200, 409), sondage (décisions, audit, présence), flux SSE de l'app, chaîne d'audit, déconnexion, verrouillage puis bannissement enregistrés en base.
+
+Tests plus anciens, joués avec la version SQLite sur une base de test séparée (port 5191), en développement :
 - connexion (refus d'un mauvais mot de passe), ticket de flux à usage unique ;
 - clé application invalide (401), type de fichier interdit (415) ;
 - déduplication, type d'événement inconnu rejeté ;

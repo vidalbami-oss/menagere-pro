@@ -24,11 +24,13 @@ window.MP_CONFIG = {
     sendUrl: '',
     verifyUrl: '',
   },
-  /* Centre de pilotage interne (application séparée, dossier ../pilotage) : adresse du relais temps réel.
-     Vide = http://localhost:5180 en développement local, désactivé ailleurs. */
+  /* Centre de pilotage interne (dossier ../pilotage) : interface et API publiées sur Vercel.
+     En développement local (localhost avec un port, hors APK), js/sync.js utilise http://localhost:5180 et « dev-app-key ».
+     appKey = APP_KEY du HQ. Publique par nature (lisible dans l'app, faille C1 connue) : elle identifie le canal
+     de l'application, elle ne protège aucun secret. */
   pilotage: {
-    endpoint: '',
-    appKey: 'dev-app-key',   // doit correspondre à APP_KEY du serveur HQ
+    endpoint: 'https://menagere-pro-hq.vercel.app',
+    appKey: 'mp-app-wau39TLFmsXwncHrimUJiin0BOBibJLp',
   },
   /* Sonnerie des commandes (js/sonnerie.js) : fichier .mp3/.wav personnel par rôle, facultatif.
      Vide ou illisible = sonnerie générée (double carillon : boutique, grossiste ; rythmée : préparateur, livreur). */

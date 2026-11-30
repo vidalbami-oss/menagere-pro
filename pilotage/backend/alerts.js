@@ -9,6 +9,7 @@
 const cfg = require('./config');
 const { all, run } = require('./db');
 const { signBody } = require('./security');
+const { later } = require('./bg');
 
 const LEVEL = { info: 0, avertissement: 1, critique: 2 };
 const MIN = LEVEL[cfg.SECURITY_ALERT_MIN] != null ? LEVEL[cfg.SECURITY_ALERT_MIN] : 1;
@@ -29,14 +30,14 @@ const recent = new Map(); // « type|ip » → { at, repeats }
 setInterval(() => { const now = Date.now(); for (const [k, r] of recent) if (now - r.at > 120e3) recent.delete(k); }, 60e3).unref();
 
 /** report({ severite, type, ip, userId, route, payload, action }) → la ligne enregistrée */
-function report(a) {
+async function report(a) {
   const row = {
     at: Date.now(), severite: LEVEL[a.severite] != null ? a.severite : 'avertissement', type: String(a.type || 'inconnu').slice(0, 60),
     ip: a.ip ? String(a.ip).slice(0, 64) : null, userId: a.userId ? String(a.userId).slice(0, 120) : null,
     route: a.route ? redact(a.route).slice(0, 200) : null, payload: redact(a.payload), action: String(a.action || 'journalisé').slice(0, 200),
   };
-  const info = run('INSERT INTO security_logs (at, severite, type, ip, user_id, route, payload, action) VALUES (?,?,?,?,?,?,?,?)', row.at, row.severite, row.type, row.ip, row.userId, row.route, row.payload, row.action);
-  row.id = Number(info.lastInsertRowid);
+  const info = await run('INSERT INTO security_logs (at, severite, type, ip, user_id, route, payload, action) VALUES (?,?,?,?,?,?,?,?) RETURNING id', row.at, row.severite, row.type, row.ip, row.userId, row.route, row.payload, row.action);
+  row.id = Number(info.rows[0].id);
   console.warn('[SECURITY_ALERT] ' + JSON.stringify(row));
   for (const fn of listeners) { try { fn(row); } catch (e) { console.error('[SECURITY_ALERT] diffusion temps réel impossible :', e.message); } }
   if (LEVEL[row.severite] >= MIN) notify(row);
@@ -57,9 +58,9 @@ function notify(row) {
   const body = JSON.stringify({ text, content: text.slice(0, 1900), alert: Object.assign({ repeats, service: 'menagere-pro-hq', env: cfg.NODE_ENV }, row) });
   const headers = { 'Content-Type': 'application/json', 'User-Agent': 'menagere-pro-hq-security' };
   if (cfg.SECURITY_ALERT_WEBHOOK_SECRET) headers['X-MP-Signature'] = signBody(cfg.SECURITY_ALERT_WEBHOOK_SECRET, body);
-  fetch(cfg.SECURITY_ALERT_WEBHOOK_URL, { method: 'POST', headers, body, signal: AbortSignal.timeout(8000) })
+  later(fetch(cfg.SECURITY_ALERT_WEBHOOK_URL, { method: 'POST', headers, body, signal: AbortSignal.timeout(8000) })
     .then((res) => { if (!res.ok) console.error(`[SECURITY_ALERT] webhook d'alerte refusé : HTTP ${res.status} (alerte ${row.id} conservée dans security_logs)`); })
-    .catch((e) => console.error(`[SECURITY_ALERT] webhook d'alerte injoignable : ${e.message} (alerte ${row.id} conservée dans security_logs)`));
+    .catch((e) => console.error(`[SECURITY_ALERT] webhook d'alerte injoignable : ${e.message} (alerte ${row.id} conservée dans security_logs)`)), 'SECURITY_ALERT');
 }
 
 const list = ({ limit = 200, ip } = {}) => (ip

@@ -1,8 +1,8 @@
-/* Construit l'interface HQ seule, pour un hébergement statique (Vercel) : node tools/build-front.js
+/* Construit l'interface HQ publiée sur Vercel : node tools/build-front.js (commande de construction du projet).
    Copie dans public-hq/ uniquement la coquille de l'application (HTML, JS, CSS, images, manifeste, service worker).
-   Jamais copiés : server.js, backend/, data/, .env, documentation interne.
-   HQ_API_URL (variable d'environnement du projet Vercel) = adresse du serveur HQ, ex. https://menagere-pro-hq.onrender.com
-   Vide : l'interface s'ouvre en mode démonstration (données simulées, rien n'est enregistré). */
+   Jamais copiés : server.js, backend/, api/, data/, .env, documentation interne.
+   L'API est servie par le même projet (fonction api/index.js sous /api/*) : l'interface l'appelle sur sa propre
+   origine (relay: ''), par sondage (transport 'poll'), sans données fictives (allowDemo et simulation à false). */
 const fs = require('fs');
 const path = require('path');
 
@@ -17,20 +17,18 @@ for (const k of KEEP) {
   fs.cpSync(s, path.join(OUT, k), { recursive: true });
 }
 
-// adresse du serveur : https obligatoire (sauf localhost), sans barre finale
-const api = String(process.env.HQ_API_URL || '').trim().replace(/\/+$/, '');
-if (api && !/^https:\/\//.test(api) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(api)) {
-  console.error(`HQ_API_URL doit commencer par https:// (reçu : ${api})`); process.exit(1);
-}
 const cfgFile = path.join(OUT, 'js', 'config.js');
-let cfg = fs.readFileSync(cfgFile, 'utf8');
-const before = cfg;
-cfg = cfg.replace(/relay: [^\n]*,/, `relay: ${api ? JSON.stringify(api) : 'null'}, // fixé par tools/build-front.js (HQ_API_URL)`);
-if (cfg === before) { console.error('js/config.js : ligne « relay » introuvable'); process.exit(1); }
-// version publiée : jamais de données fictives (pas de simulation, pas de mode démo de repli)
-cfg = cfg.replace(/simulation: true,/, 'simulation: false,').replace(/allowDemo: true,/, 'allowDemo: false,');
-if (!/allowDemo: false,/.test(cfg)) { console.error('js/config.js : allowDemo introuvable'); process.exit(1); }
+const before = fs.readFileSync(cfgFile, 'utf8');
+const cfg = before
+  .replace(/relay: [^\n]*,/, "relay: '', // même origine : API du projet Vercel (tools/build-front.js)")
+  .replace(/transport: '[a-z]+',/, "transport: 'poll',")
+  // version publiée : jamais de données fictives (pas de simulation, pas de mode démo de repli)
+  .replace(/simulation: true,/, 'simulation: false,')
+  .replace(/allowDemo: true,/, 'allowDemo: false,');
+for (const must of ["relay: '',", "transport: 'poll',", 'simulation: false,', 'allowDemo: false,']) {
+  if (!cfg.includes(must)) { console.error(`js/config.js : « ${must} » introuvable après transformation`); process.exit(1); }
+}
 fs.writeFileSync(cfgFile, cfg);
 
 let n = 0; (function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? count(path.join(d, e.name)) : n++; })(OUT);
-console.log(`public-hq/ : ${n} fichiers · serveur : ${api || 'aucun (écran « serveur indisponible », aucune donnée fictive)'}`);
+console.log(`public-hq/ : ${n} fichiers · API sur la même origine (/api/*), sondage, aucune donnée fictive`);

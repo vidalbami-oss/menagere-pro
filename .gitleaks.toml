@@ -1,0 +1,13 @@
+# Configuration de gitleaks (CI « Secrets dans le code et l'historique ») : règles par défaut, plus une exception.
+[extend]
+useDefault = true
+
+# Clé du canal application (MP_CONFIG.pilotage.appKey, égale à APP_KEY du HQ) : elle est livrée dans l'application
+# web et l'APK, donc publique par nature (faille C1 connue, voir SECURITE-INCIDENTS.md). Ce n'est pas un secret.
+# Seule cette ligne exacte est exclue ; tout autre secret reste détecté.
+[allowlist]
+description = "Clé publique du canal application (menagere-pro/js/config.js)"
+regexTarget = "line"
+regexes = ['''^\s*appKey: 'mp-app-[A-Za-z0-9_-]{20,}',\s*$''']
+paths = ['''menagere-pro/js/config\.js''']
+condition = "AND"

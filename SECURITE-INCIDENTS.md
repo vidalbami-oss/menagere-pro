@@ -12,7 +12,7 @@ Base légale : loi n° 2013-450 du 19 juin 2013 relative à la protection des do
 ## 2. Dans la première heure : contenir
 1. Couper l'accès compromis : révoquer les sessions HQ (désactiver le compte opérateur concerné), changer `APP_KEY`, `SERVER_SECRET`, `WEBHOOK_SECRET`, `APP_WEBHOOK_SECRET` et les clés du prestataire de paiement.
 2. Vérifier l'intégrité du journal d'audit HQ (`/api/audit/verify`) et en exporter une copie.
-3. Préserver les traces : journaux serveur, journaux Vercel (`vercel logs`), base SQLite (copie horodatée, en lecture seule).
+3. Préserver les traces : journaux serveur, journaux Vercel (`vercel logs`), base Neon (branche de sauvegarde horodatée ou restauration à un instant donné), tables `audit` et `security_logs`.
 4. Si le site public est en cause : republier une version saine (`git revert` du commit fautif, puis push sur `main`).
 
 ## 3. Dans les 24 heures : évaluer

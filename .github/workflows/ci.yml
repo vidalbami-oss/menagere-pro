@@ -38,7 +38,7 @@ jobs:
         run: node menagere-pro/tools/check.js
       - name: Syntaxe JavaScript (app, service worker, HQ)
         run: |
-          for f in menagere-pro/js/*.js menagere-pro/data/*.js menagere-pro/sw.js menagere-pro/tools/*.js pilotage/server.js pilotage/backend/*.js; do
+          for f in menagere-pro/js/*.js menagere-pro/data/*.js menagere-pro/sw.js menagere-pro/tools/*.js pilotage/server.js pilotage/api/*.js pilotage/backend/*.js pilotage/js/*.js pilotage/tools/*.js; do
             node --check "$f" || exit 1
           done
       - name: Construction du site publié
@@ -50,8 +50,11 @@ jobs:
           test ! -e pilotage/public-hq/server.js
           test ! -e pilotage/public-hq/backend
           test ! -e pilotage/public-hq/data
+          test ! -e pilotage/public-hq/api
           grep -q "allowDemo: false," pilotage/public-hq/js/config.js
           grep -q "simulation: false," pilotage/public-hq/js/config.js
+          grep -q "relay: ''," pilotage/public-hq/js/config.js
+          grep -q "transport: 'poll'," pilotage/public-hq/js/config.js
       - name: Rien de privé dans le site publié
         run: |
           set -e
@@ -63,6 +66,24 @@ jobs:
           test -f Menagere-Pro-Web/legal/cgu.html
           test -f Menagere-Pro-Web/legal/confidentialite.html
           test -f Menagere-Pro-Web/legal/mentions-legales.html
+
+  hq:
+    name: Pilotage HQ (API de bout en bout, base PostgreSQL PGlite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dépendances du HQ
+        working-directory: pilotage
+        run: npm ci --no-audit --no-fund
+      - name: Parcours complet (événements, connexion, pièces, décisions, sondage, audit, bannissement)
+        working-directory: pilotage
+        run: node tools/e2e.js
+      - name: Dépendances vulnérables du HQ
+        working-directory: pilotage
+        run: npm audit --omit=dev --audit-level=high
 
   dependances:
     name: Dépendances vulnérables

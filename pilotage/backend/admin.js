@@ -1,15 +1,19 @@
 /* Désigner le super administrateur de Ménagère Pro HQ (rôle « superviseur », tous espaces, toutes zones).
-   node pilotage/backend/admin.js super <email> ["Nom affiché"]
+   node backend/admin.js super <email> ["Nom affiché"]   (depuis le dossier pilotage)
      - crée le compte s'il n'existe pas, sinon le promeut ;
      - le mot de passe est saisi ici, masqué (12 caractères minimum) : il n'est ni affiché ni stocké en clair ;
      - ferme les sessions ouvertes du compte ;
      - désactive le compte provisoire du premier démarrage (admin@menagerepro.ci), dont le mot de passe
        a été affiché dans la console, sauf s'il a été désigné lui-même avec cette commande ;
      - inscrit l'opération au journal d'audit.
-   Le serveur peut rester démarré pendant l'opération. */
+   Le serveur peut rester démarré pendant l'opération.
+   Base de production (Neon), depuis le dossier pilotage :
+     vercel env pull .env.production.local --environment=production   (jamais commité : .gitignore)
+     node --env-file=.env.production.local backend/admin.js super <email> "Nom"
+   Le fichier contient des secrets : le supprimer ensuite. */
 const crypto = require('crypto');
 const readline = require('readline');
-const { get, run, all } = require('./db');
+const { get, run, all, end } = require('./db');
 const sec = require('./security');
 const audit = require('./audit');
 
@@ -38,29 +42,30 @@ function askHidden(question) {
   if (pw !== pw2) { console.log('Les deux saisies sont différentes.'); process.exit(1); }
 
   const now = Date.now(), hash = sec.hashPassword(pw);
-  let op = get('SELECT * FROM operateurs WHERE email = ? COLLATE NOCASE', email);
+  let op = await get('SELECT * FROM operateurs WHERE lower(email) = lower(?)', email);
   if (op) {
-    run("UPDATE operateurs SET role = 'superviseur', espaces = '[\"*\"]', zones = '[\"*\"]', actif = 1, password_hash = ?, nom = COALESCE(?, nom) WHERE id = ?", hash, nomArg || null, op.id);
+    await run("UPDATE operateurs SET role = 'superviseur', espaces = '[\"*\"]', zones = '[\"*\"]', actif = 1, password_hash = ?, nom = COALESCE(?, nom) WHERE id = ?", hash, nomArg || null, op.id);
   } else {
     const id = 'OP-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    run("INSERT INTO operateurs (id, nom, email, role, espaces, zones, actif, password_hash, created_at) VALUES (?,?,?,'superviseur','[\"*\"]','[\"*\"]',1,?,?)", id, nomArg || 'Super administrateur', email, hash, now);
+    await run("INSERT INTO operateurs (id, nom, email, role, espaces, zones, actif, password_hash, created_at) VALUES (?,?,?,'superviseur','[\"*\"]','[\"*\"]',1,?,?)", id, nomArg || 'Super administrateur', email, hash, now);
     op = { id };
   }
-  run('DELETE FROM sessions WHERE operateur_id = ?', op.id);
-  const me = sec.publicOp(get('SELECT * FROM operateurs WHERE id = ?', op.id));
-  audit.write(null, 'Super administrateur désigné', { type: 'operateur', id: me.id, label: me.nom }, `${email} · rôle superviseur · tous espaces et zones`, 'console');
+  await run('DELETE FROM sessions WHERE operateur_id = ?', op.id);
+  const me = sec.publicOp(await get('SELECT * FROM operateurs WHERE id = ?', op.id));
+  await audit.write(null, 'Super administrateur désigné', { type: 'operateur', id: me.id, label: me.nom }, `${email} · rôle superviseur · tous espaces et zones`, 'console');
 
   // compte provisoire du premier démarrage : désactivé
   // … sauf s'il a lui-même été désigné super administrateur avec cette commande (nouveau mot de passe)
-  const provisoire = get("SELECT * FROM operateurs o WHERE email = 'admin@menagerepro.ci' COLLATE NOCASE AND id != ? AND actif = 1 AND NOT EXISTS (SELECT 1 FROM audit a WHERE a.action = 'Super administrateur désigné' AND a.cible_id = o.id)", op.id);
+  const provisoire = await get("SELECT * FROM operateurs o WHERE lower(email) = 'admin@menagerepro.ci' AND id != ? AND actif = 1 AND NOT EXISTS (SELECT 1 FROM audit a WHERE a.action = 'Super administrateur désigné' AND a.cible_id = o.id)", op.id);
   if (provisoire) {
-    run('UPDATE operateurs SET actif = 0 WHERE id = ?', provisoire.id);
-    run('DELETE FROM sessions WHERE operateur_id = ?', provisoire.id);
-    audit.write(null, 'Opérateur désactivé', { type: 'operateur', id: provisoire.id, label: provisoire.nom }, 'compte provisoire du premier démarrage', 'console');
+    await run('UPDATE operateurs SET actif = 0 WHERE id = ?', provisoire.id);
+    await run('DELETE FROM sessions WHERE operateur_id = ?', provisoire.id);
+    await audit.write(null, 'Opérateur désactivé', { type: 'operateur', id: provisoire.id, label: provisoire.nom }, 'compte provisoire du premier démarrage', 'console');
   }
-  const supers = all("SELECT email FROM operateurs WHERE role = 'superviseur' AND actif = 1").map((x) => x.email);
+  const supers = (await all("SELECT email FROM operateurs WHERE role = 'superviseur' AND actif = 1")).map((x) => x.email);
   console.log(`\nOK : ${email} est super administrateur de HQ (${me.id}).`);
   if (provisoire) console.log('Compte provisoire admin@menagerepro.ci désactivé.');
   console.log(`Superviseurs actifs : ${supers.join(', ')}`);
-  console.log('Connecte-toi sur http://localhost:5180 avec cet e-mail et ce mot de passe.');
-})();
+  console.log('Connecte-toi au HQ avec cet e-mail et ce mot de passe.');
+  await end();
+})().catch((e) => { console.error('Échec :', e.message); process.exit(1); });

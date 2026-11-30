@@ -13,11 +13,17 @@ try {
 
 const env = (k, d) => (process.env[k] == null || process.env[k] === '' ? d : process.env[k]);
 const DATA = path.resolve(ROOT, env('DATA_DIR', 'data'));
-fs.mkdirSync(path.join(DATA, 'uploads'), { recursive: true });
+// Vercel : système de fichiers en lecture seule, rien n'est écrit sur le disque (base Postgres, pièces dans Vercel Blob)
+const VERCEL = !!process.env.VERCEL;
+// DB_SCHEMA (tests isolés) : connexion directe, car le regroupeur de connexions de Neon ne garde pas search_path
+const DATABASE_URL = (env('DB_SCHEMA', '') && env('DATABASE_URL_UNPOOLED', '')) || env('DATABASE_URL', env('POSTGRES_URL', ''));
+const BLOB_TOKEN = env('BLOB_READ_WRITE_TOKEN', '');
+if (!VERCEL && (!DATABASE_URL || !BLOB_TOKEN)) fs.mkdirSync(path.join(DATA, 'uploads'), { recursive: true });
 
 // Secret serveur (signature des liens de fichiers, des tickets de flux) : stable entre redémarrages
 function serverSecret() {
   if (env('SERVER_SECRET')) return env('SERVER_SECRET');
+  if (VERCEL) return ''; // obligatoire sur Vercel (plusieurs instances) : démarrage refusé, voir http.js
   const f = path.join(DATA, '.server-secret');
   try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; }
 }
@@ -33,13 +39,20 @@ const corsOrigins = list(env('CORS_ORIGINS', PROD ? '' : '*'));
 if (PROD && corsOrigins.includes('*')) { console.error('[config] CORS_ORIGINS=* refusé en production : indique les origines exactes (ex. https://menagere-pro.vercel.app).'); process.exit(1); }
 
 module.exports = {
-  ROOT, DATA, PROD,
+  ROOT, DATA, PROD, VERCEL,
+  // base PostgreSQL (Neon) ; vide = PGlite local dans DATA_DIR/pglite. DB_SCHEMA : schéma dédié (tests isolés)
+  DATABASE_URL,
+  DB_SCHEMA: env('DB_SCHEMA', ''),
+  // pièces : Vercel Blob privé si le jeton est présent, sinon disque local (DATA_DIR/uploads)
+  BLOB_TOKEN,
+  BLOB_PREFIX: env('BLOB_PREFIX', env('DB_SCHEMA', '') ? env('DB_SCHEMA', '') + '/' : ''),
+  // tâche planifiée Vercel (maintenance quotidienne) : en-tête Authorization: Bearer <CRON_SECRET>
+  CRON_SECRET: env('CRON_SECRET', ''),
   PORT: +env('PORT', 5180),
   // adresse publique du serveur (ex. https://hq-api.exemple.ci) quand l'interface HQ est servie ailleurs (Vercel) :
   // les liens signés des pièces deviennent absolus. Vide = même origine.
   PUBLIC_URL: env('PUBLIC_URL', '').replace(/\/+$/, ''),
   HOST: env('HOST', '0.0.0.0'),
-  DB_PATH: path.resolve(DATA, env('DB_FILE', 'hq.sqlite')),
   UPLOAD_DIR: path.join(DATA, 'uploads'),
   MAX_UPLOAD_MB: +env('MAX_UPLOAD_MB', 60),
   SERVER_SECRET: serverSecret(),
@@ -69,7 +82,7 @@ module.exports = {
   // opérateurs
   TOKEN_TTL_H: +env('TOKEN_TTL_H', 12),
   ADMIN_EMAIL: env('ADMIN_EMAIL', 'admin@menagerepro.ci'),
-  ADMIN_PASSWORD: env('ADMIN_PASSWORD', ''),             // vide : un mot de passe est généré au premier démarrage
+  ADMIN_PASSWORD: env('ADMIN_PASSWORD', ''),             // vide : généré et affiché au premier démarrage en développement seulement ; en production, aucun compte créé (backend/admin.js)
   DEMO_OPERATORS: env('DEMO_OPERATORS', PROD ? '0' : '1') === '1', // opérateurs de démonstration : jamais par défaut en production
   NODE_ENV,
   // conformité : seuils de surveillance anti-blanchiment (francs CFA) et plafonds par niveau KYC

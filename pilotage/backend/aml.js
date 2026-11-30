@@ -71,29 +71,29 @@ function screen(...names) {
 }
 
 /* ---------- Risque ---------- */
-function risk(k) {
+async function risk(k) {
   let r = 0;
   if (k.ppe === 'Oui, moi') r += 40; else if (k.ppe === 'Oui, un proche') r += 25;
   if (json(k.criblage, []).length && !k.faux_positif) r += 100;
   if (k.piece_expiration && k.piece_expiration < day(Date.now())) r += 30;
-  if (k.piece_num && get('SELECT 1 FROM kyc WHERE piece_num = ? AND sujet != ? LIMIT 1', k.piece_num, k.sujet)) r += 50;
+  if (k.piece_num && await get('SELECT 1 FROM kyc WHERE piece_num = ? AND sujet != ? LIMIT 1', k.piece_num, k.sujet)) r += 50;
   if (k.fonds === 'Autre') r += 10;
-  const open = get("SELECT COUNT(*) AS n FROM aml_alertes WHERE sujet = ? AND statut IN ('ouverte', 'en_examen') AND gravite = 'elevee'", k.sujet).n;
+  const open = (await get("SELECT COUNT(*) AS n FROM aml_alertes WHERE sujet = ? AND statut IN ('ouverte', 'en_examen') AND gravite = 'elevee'", k.sujet)).n;
   r += Math.min(40, open * 20);
   return { risque: Math.min(100, r), risque_niveau: r >= 70 ? 'eleve' : r >= 30 ? 'moyen' : 'faible' };
 }
-function rescore(sujet) {
-  const k = get('SELECT * FROM kyc WHERE sujet = ?', sujet); if (!k) return;
-  const r = risk(k);
-  run('UPDATE kyc SET risque = ?, risque_niveau = ? WHERE sujet = ?', r.risque, r.risque_niveau, sujet);
+async function rescore(sujet) {
+  const k = await get('SELECT * FROM kyc WHERE sujet = ?', sujet); if (!k) return;
+  const r = await risk(k);
+  await run('UPDATE kyc SET risque = ?, risque_niveau = ? WHERE sujet = ?', r.risque, r.risque_niveau, sujet);
 }
 
 /* ---------- KYC reçu de l'application (inscription d'un professionnel ou formulaire « Vérifier mon identité ») ---------- */
 const pieceNorm = (n) => (n ? String(n).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 30) || null : null);
-function upsertKyc(d, at, extra = {}) {
+async function upsertKyc(d, at, extra = {}) {
   const profil = d.profil, tel = digits(d.tel);
   if (!PROFILS.includes(profil) || tel.length < 8) return null;
-  const sujet = `${profil}|${tel}`, old = get('SELECT * FROM kyc WHERE sujet = ?', sujet);
+  const sujet = `${profil}|${tel}`, old = await get('SELECT * FROM kyc WHERE sujet = ?', sujet);
   const hasId = !!(d.pieceNum || d.pieceType);
   const fichiers = Object.assign(json(old && old.fichiers, {}), Object.fromEntries(Object.entries(d.fichiersIds || {}).filter(([, v]) => v).map(([k, v]) => [k, s(v, 40)])));
   // identité modifiée après coup (nom, pièce, naissance, nationalité, nouveaux fichiers) : on compare à ce qui a été vérifié
@@ -105,77 +105,77 @@ function upsertKyc(d, at, extra = {}) {
   // S'il change d'identité, il repasse « en vérification » : sinon on pourrait se faire vérifier puis changer de nom.
   const reverif = !!(old && old.statut === 'verifie' && changed.length);
   const statut = reverif ? 'en_verification' : old && ['suspendu', 'verifie'].includes(old.statut) ? old.statut : hasId ? 'en_verification' : (old ? old.statut : 'non_commence');
-  run(`INSERT INTO kyc (sujet, profil, tel, nom, dossier_id, statut, naissance, nationalite, piece_type, piece_num, piece_expiration, ppe, ppe_fonction, fonds, geste, fichiers, consentement_at, soumis_at, updated_at)
+  await run(`INSERT INTO kyc AS k (sujet, profil, tel, nom, dossier_id, statut, naissance, nationalite, piece_type, piece_num, piece_expiration, ppe, ppe_fonction, fonds, geste, fichiers, consentement_at, soumis_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-       ON CONFLICT(sujet) DO UPDATE SET nom = COALESCE(excluded.nom, nom), dossier_id = COALESCE(excluded.dossier_id, dossier_id), statut = excluded.statut,
-         naissance = COALESCE(excluded.naissance, naissance), nationalite = COALESCE(excluded.nationalite, nationalite), piece_type = COALESCE(excluded.piece_type, piece_type),
-         piece_num = COALESCE(excluded.piece_num, piece_num), piece_expiration = COALESCE(excluded.piece_expiration, piece_expiration), ppe = COALESCE(excluded.ppe, ppe),
-         ppe_fonction = COALESCE(excluded.ppe_fonction, ppe_fonction), fonds = COALESCE(excluded.fonds, fonds), geste = COALESCE(excluded.geste, geste), fichiers = excluded.fichiers,
-         consentement_at = COALESCE(excluded.consentement_at, consentement_at), soumis_at = COALESCE(excluded.soumis_at, soumis_at), motif = NULL, updated_at = excluded.updated_at`,
+       ON CONFLICT (sujet) DO UPDATE SET nom = COALESCE(excluded.nom, k.nom), dossier_id = COALESCE(excluded.dossier_id, k.dossier_id), statut = excluded.statut,
+         naissance = COALESCE(excluded.naissance, k.naissance), nationalite = COALESCE(excluded.nationalite, k.nationalite), piece_type = COALESCE(excluded.piece_type, k.piece_type),
+         piece_num = COALESCE(excluded.piece_num, k.piece_num), piece_expiration = COALESCE(excluded.piece_expiration, k.piece_expiration), ppe = COALESCE(excluded.ppe, k.ppe),
+         ppe_fonction = COALESCE(excluded.ppe_fonction, k.ppe_fonction), fonds = COALESCE(excluded.fonds, k.fonds), geste = COALESCE(excluded.geste, k.geste), fichiers = excluded.fichiers,
+         consentement_at = COALESCE(excluded.consentement_at, k.consentement_at), soumis_at = COALESCE(excluded.soumis_at, k.soumis_at), motif = NULL, updated_at = excluded.updated_at`,
   sujet, profil, tel, s(d.nom, 120), s(extra.dossier, 40), statut, s(d.naissance, 10), s(d.nationalite, 60), s(d.pieceType, 40), pieceNorm(d.pieceNum), s(d.expiration, 10),
   s(d.ppe, 20), s(d.ppeFonction, 120), s(d.fonds, 60), s(d.geste, 120), JSON.stringify(fichiers), d.consentement ? at : null, hasId ? at : null, at);
   // un « faux positif » levé par la conformité ne vaut que pour le nom examiné
-  if (old && old.faux_positif && changed.includes('nom')) run('UPDATE kyc SET faux_positif = 0 WHERE sujet = ?', sujet);
-  if (reverif) audit.write(null, 'Identité modifiée après vérification : nouvelle vérification requise', { type: 'kyc', id: sujet, label: `${idNew.nom || old.nom || ''} (${profil})` }, `Champs modifiés : ${changed.join(', ')}`);
+  if (old && old.faux_positif && changed.includes('nom')) await run('UPDATE kyc SET faux_positif = 0 WHERE sujet = ?', sujet);
+  if (reverif) await audit.write(null, 'Identité modifiée après vérification : nouvelle vérification requise', { type: 'kyc', id: sujet, label: `${idNew.nom || old.nom || ''} (${profil})` }, `Champs modifiés : ${changed.join(', ')}`);
   const hits = screen(d.nom, extra.raison);
-  run('UPDATE kyc SET criblage = ? WHERE sujet = ?', JSON.stringify(hits), sujet);
+  await run('UPDATE kyc SET criblage = ? WHERE sujet = ?', JSON.stringify(hits), sujet);
   return get('SELECT * FROM kyc WHERE sujet = ?', sujet);
 }
 
 /* ---------- Évaluation des règles à chaque événement ---------- */
-function alert(regle, o) {
+async function alert(regle, o) {
   const id = 'AML-' + crypto.randomBytes(4).toString('hex').toUpperCase(), now = Date.now();
-  const r = run('INSERT OR IGNORE INTO aml_alertes (id, cle, regle, gravite, sujet, nom, profil, montant, detail, refs, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+  const r = await run('INSERT INTO aml_alertes (id, cle, regle, gravite, sujet, nom, profil, montant, detail, refs, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
     id, o.cle, regle, RULES[regle].gravite, o.sujet || null, s(o.nom, 120), o.profil || null, o.montant == null ? null : int(o.montant), s(o.detail, 600), JSON.stringify(o.refs || []), now, now);
   return r.changes ? id : null;
 }
-function onKyc(k) {
+async function onKyc(k) {
   const out = [], b = { sujet: k.sujet, nom: k.nom, profil: k.profil };
   const hits = json(k.criblage, []);
-  if (hits.length && !k.faux_positif) out.push(alert('R6', Object.assign({}, b, { cle: `R6|${k.sujet}|${hits.map((h) => h.reference || h.nom).join(',')}`, detail: hits.map((h) => `${h.nom} (${h.source}${h.reference ? ' · ' + h.reference : ''})`).join(' ; ') })));
-  if (k.ppe && k.ppe !== 'Non') out.push(alert('R5', Object.assign({}, b, { cle: `R5|${k.sujet}`, detail: `${k.ppe}${k.ppe_fonction ? ' · ' + k.ppe_fonction : ''}` })));
-  if (k.piece_expiration && k.piece_expiration < day(Date.now())) out.push(alert('R8', Object.assign({}, b, { cle: `R8|${k.sujet}|${k.piece_expiration}`, detail: `${k.piece_type || 'Pièce'} valable jusqu’au ${k.piece_expiration}` })));
+  if (hits.length && !k.faux_positif) out.push(await alert('R6', Object.assign({}, b, { cle: `R6|${k.sujet}|${hits.map((h) => h.reference || h.nom).join(',')}`, detail: hits.map((h) => `${h.nom} (${h.source}${h.reference ? ' · ' + h.reference : ''})`).join(' ; ') })));
+  if (k.ppe && k.ppe !== 'Non') out.push(await alert('R5', Object.assign({}, b, { cle: `R5|${k.sujet}`, detail: `${k.ppe}${k.ppe_fonction ? ' · ' + k.ppe_fonction : ''}` })));
+  if (k.piece_expiration && k.piece_expiration < day(Date.now())) out.push(await alert('R8', Object.assign({}, b, { cle: `R8|${k.sujet}|${k.piece_expiration}`, detail: `${k.piece_type || 'Pièce'} valable jusqu’au ${k.piece_expiration}` })));
   if (k.piece_num) {
-    const others = all('SELECT sujet, nom FROM kyc WHERE piece_num = ? AND sujet != ?', k.piece_num, k.sujet);
-    if (others.length) out.push(alert('R7', Object.assign({}, b, { cle: `R7|${k.piece_num}|${[k.sujet, ...others.map((o) => o.sujet)].sort().join(',')}`, detail: `Pièce ${k.piece_num} aussi utilisée par : ${others.map((o) => `${o.nom || '?'} (${o.sujet})`).join(', ')}`, refs: others.map((o) => o.sujet) })));
+    const others = await all('SELECT sujet, nom FROM kyc WHERE piece_num = ? AND sujet != ?', k.piece_num, k.sujet);
+    if (others.length) out.push(await alert('R7', Object.assign({}, b, { cle: `R7|${k.piece_num}|${[k.sujet, ...others.map((o) => o.sujet)].sort().join(',')}`, detail: `Pièce ${k.piece_num} aussi utilisée par : ${others.map((o) => `${o.nom || '?'} (${o.sujet})`).join(', ')}`, refs: others.map((o) => o.sujet) })));
   }
   return out;
 }
-function onCommande(d, at) {
+async function onCommande(d, at) {
   const tel = digits(d.phone || d.tel); if (tel.length < 8) return [];
   const sujet = `menage|${tel}`, nom = s(d.client, 80), montant = int(d.total), out = [];
   const b = { sujet, nom, profil: 'menage' };
   // historique du client : commandes reçues sur 31 jours (une seule fois par identifiant de commande)
   const seen = new Set(), hist = [];
-  for (const e of all("SELECT at, data FROM events WHERE type = 'commande' AND at > ? ORDER BY at DESC LIMIT 5000", at - 31 * 86400000)) {
+  for (const e of await all("SELECT at, data FROM events WHERE type = 'commande' AND at > ? ORDER BY at DESC LIMIT 5000", at - 31 * 86400000)) {
     const x = json(e.data, {}); if (digits(x.phone || x.tel) !== tel || seen.has(x.id)) continue;
     seen.add(x.id); hist.push({ id: x.id, at: e.at, montant: int(x.total) });
   }
   if (!seen.has(d.id)) hist.push({ id: d.id, at, montant });
   const j24 = hist.filter((h) => h.at > at - 86400000);
-  if (montant >= A.SEUIL_COMMANDE) out.push(alert('R1', Object.assign({}, b, { cle: `R1|${d.id}`, montant, detail: `Commande ${d.id} : ${F(montant)}`, refs: [d.id] })));
+  if (montant >= A.SEUIL_COMMANDE) out.push(await alert('R1', Object.assign({}, b, { cle: `R1|${d.id}`, montant, detail: `Commande ${d.id} : ${F(montant)}`, refs: [d.id] })));
   const parts = j24.filter((h) => h.montant < A.SEUIL_COMMANDE && h.montant >= A.SEUIL_COMMANDE * A.FRACTION_PART), tot = parts.reduce((x, h) => x + h.montant, 0);
-  if (parts.length >= A.FRACTION_N && tot >= A.SEUIL_COMMANDE) out.push(alert('R2', Object.assign({}, b, { cle: `R2|${sujet}|${day(at)}`, montant: tot, detail: `${parts.length} commandes en 24 h pour ${F(tot)}`, refs: parts.map((h) => h.id) })));
-  if (j24.length > A.VELOCITE_N) out.push(alert('R3', Object.assign({}, b, { cle: `R3|${sujet}|${day(at)}`, montant: j24.reduce((x, h) => x + h.montant, 0), detail: `${j24.length} commandes en 24 h`, refs: j24.map((h) => h.id) })));
-  const k = get('SELECT niveau, statut FROM kyc WHERE sujet = ?', sujet);
+  if (parts.length >= A.FRACTION_N && tot >= A.SEUIL_COMMANDE) out.push(await alert('R2', Object.assign({}, b, { cle: `R2|${sujet}|${day(at)}`, montant: tot, detail: `${parts.length} commandes en 24 h pour ${F(tot)}`, refs: parts.map((h) => h.id) })));
+  if (j24.length > A.VELOCITE_N) out.push(await alert('R3', Object.assign({}, b, { cle: `R3|${sujet}|${day(at)}`, montant: j24.reduce((x, h) => x + h.montant, 0), detail: `${j24.length} commandes en 24 h`, refs: j24.map((h) => h.id) })));
+  const k = await get('SELECT niveau, statut FROM kyc WHERE sujet = ?', sujet);
   const niv = k && k.statut === 'verifie' ? k.niveau : 1, P = A.PLAFONDS.menage[niv] || A.PLAFONDS.menage[1];
   const mois = new Date(at).toISOString().slice(0, 7), totMois = hist.filter((h) => new Date(h.at).toISOString().slice(0, 7) === mois).reduce((x, h) => x + h.montant, 0);
-  if (montant > P.commande || totMois > P.mois) out.push(alert('R4', Object.assign({}, b, { cle: `R4|${sujet}|${mois}`, montant: Math.max(montant, totMois), detail: `Niveau ${niv} : commande ${F(montant)} (plafond ${F(P.commande)}) · mois ${F(totMois)} (plafond ${F(P.mois)})` })));
-  if (out.some(Boolean)) rescore(sujet);
+  if (montant > P.commande || totMois > P.mois) out.push(await alert('R4', Object.assign({}, b, { cle: `R4|${sujet}|${mois}`, montant: Math.max(montant, totMois), detail: `Niveau ${niv} : commande ${F(montant)} (plafond ${F(P.commande)}) · mois ${F(totMois)} (plafond ${F(P.mois)})` })));
+  if (out.some(Boolean)) await rescore(sujet);
   return out;
 }
 // appelé dans la même transaction que l'enregistrement de l'événement
-function evaluate(ev) {
+async function evaluate(ev) {
   const d = ev.data || {};
   let ids = [];
-  if (ev.type === 'commande') ids = onCommande(d, ev.at);
-  else if (ev.kyc) { ids = onKyc(ev.kyc); rescore(ev.kyc.sujet); }
+  if (ev.type === 'commande') ids = await onCommande(d, ev.at);
+  else if (ev.kyc) { ids = await onKyc(ev.kyc); await rescore(ev.kyc.sujet); }
   return ids.filter(Boolean);
 }
 
 /* ---------- État pour l'interface HQ (filtré par permissions et périmètre) ---------- */
 const mask = (n) => (n ? String(n).replace(/.(?=.{3})/g, '•') : '');
-function kycRow(k, full) {
+function kycRow(k, full, noms) {
   const f = json(k.fichiers, {});
   return {
     sujet: k.sujet, profil: k.profil, tel: digits(k.tel).replace(/(\d{2})(?=\d)/g, '$1 '), nom: k.nom || '', dossier: k.dossier_id, niveau: k.niveau, statut: k.statut,
@@ -183,15 +183,18 @@ function kycRow(k, full) {
     expiree: !!(k.piece_expiration && k.piece_expiration < day(Date.now())), ppe: k.ppe, ppeFonction: k.ppe_fonction, fonds: k.fonds, geste: k.geste,
     fichiers: full ? Object.fromEntries(Object.entries(f).map(([n, id]) => [n, signedFileUrl(id)])) : {}, consentement: k.consentement_at,
     criblage: json(k.criblage, []), fauxPositif: !!k.faux_positif, risque: k.risque, risqueNiveau: k.risque_niveau,
-    soumisAt: k.soumis_at, verifieAt: k.verifie_at, verifiePar: k.verifie_par ? ((get('SELECT nom FROM operateurs WHERE id = ?', k.verifie_par) || {}).nom || '') : '', motif: k.motif, at: k.updated_at,
+    soumisAt: k.soumis_at, verifieAt: k.verifie_at, verifiePar: k.verifie_par ? (noms.get(k.verifie_par) || '') : '', motif: k.motif, at: k.updated_at,
   };
 }
-function state(op) {
+async function state(op) {
   const out = { regles: rules(), plafonds: A.PLAFONDS, seuil: A.SEUIL_COMMANDE, kyc: [], alertes: [], declarations: [] };
-  if (can(op, 'kyc.lire') || can(op, 'aml.lire')) out.kyc = all('SELECT * FROM kyc ORDER BY CASE statut WHEN \'en_verification\' THEN 0 WHEN \'suspendu\' THEN 1 ELSE 2 END, risque DESC, updated_at DESC LIMIT 2000').filter((k) => inScope(op, k.profil, null)).map((k) => kycRow(k, can(op, 'kyc.verifier') || can(op, 'aml.traiter')));
+  if (can(op, 'kyc.lire') || can(op, 'aml.lire')) {
+    const noms = new Map((await all('SELECT id, nom FROM operateurs')).map((o) => [o.id, o.nom]));
+    out.kyc = (await all('SELECT * FROM kyc ORDER BY CASE statut WHEN \'en_verification\' THEN 0 WHEN \'suspendu\' THEN 1 ELSE 2 END, risque DESC, updated_at DESC LIMIT 2000')).filter((k) => inScope(op, k.profil, null)).map((k) => kycRow(k, can(op, 'kyc.verifier') || can(op, 'aml.traiter'), noms));
+  }
   if (can(op, 'aml.lire')) {
-    out.alertes = all('SELECT * FROM aml_alertes ORDER BY CASE statut WHEN \'ouverte\' THEN 0 WHEN \'en_examen\' THEN 1 ELSE 2 END, created_at DESC LIMIT 1000').map((a) => ({ id: a.id, regle: a.regle, regleLabel: (RULES[a.regle] || {}).label || a.regle, gravite: a.gravite, sujet: a.sujet, nom: a.nom, profil: a.profil, montant: a.montant, detail: a.detail, refs: json(a.refs, []), statut: a.statut, traitePar: a.traite_par, motif: a.motif, at: a.created_at, maj: a.updated_at }));
-    out.declarations = all('SELECT * FROM aml_declarations ORDER BY at DESC LIMIT 500').map((x) => ({ id: x.id, alerte: x.alerte_id, sujet: x.sujet, nom: x.nom, montant: x.montant, par: x.par, at: x.at, contenu: can(op, 'aml.declarer') ? json(x.contenu, {}) : null }));
+    out.alertes = (await all('SELECT * FROM aml_alertes ORDER BY CASE statut WHEN \'ouverte\' THEN 0 WHEN \'en_examen\' THEN 1 ELSE 2 END, created_at DESC LIMIT 1000')).map((a) => ({ id: a.id, regle: a.regle, regleLabel: (RULES[a.regle] || {}).label || a.regle, gravite: a.gravite, sujet: a.sujet, nom: a.nom, profil: a.profil, montant: a.montant, detail: a.detail, refs: json(a.refs, []), statut: a.statut, traitePar: a.traite_par, motif: a.motif, at: a.created_at, maj: a.updated_at }));
+    out.declarations = (await all('SELECT * FROM aml_declarations ORDER BY at DESC LIMIT 500')).map((x) => ({ id: x.id, alerte: x.alerte_id, sujet: x.sujet, nom: x.nom, montant: x.montant, par: x.par, at: x.at, contenu: can(op, 'aml.declarer') ? json(x.contenu, {}) : null }));
   }
   return out;
 }
@@ -201,53 +204,53 @@ const ACTIONS = ['aml_examiner', 'aml_classer', 'aml_declarer', 'kyc_valider', '
 const fail = (code, error) => ({ ok: false, code, error });
 const NEUTRE = 'Ton compte fait l’objet d’une vérification de sécurité. L’équipe te contacte très vite.';
 
-function decide(op, body, ip) {
+async function decide(op, body, ip) {
   const action = String(body.action || ''), reason = String(body.reason || '').trim().slice(0, 2000), now = Date.now();
   if (!ACTIONS.includes(action)) return fail(400, 'action inconnue');
 
   /* --- alertes AML : rien ne part vers l'application --- */
   if (action.startsWith('aml_')) {
-    const a = get('SELECT * FROM aml_alertes WHERE id = ?', String(body.target || ''));
+    const a = await get('SELECT * FROM aml_alertes WHERE id = ?', String(body.target || ''));
     if (!a) return fail(404, 'alerte introuvable');
     if (!can(op, action === 'aml_declarer' ? 'aml.declarer' : 'aml.traiter')) return fail(403, 'réservé à la conformité');
     if (['classee', 'declaree'].includes(a.statut)) return fail(409, 'alerte déjà traitée');
     if (action !== 'aml_examiner' && reason.length < 10) return fail(422, 'analyse obligatoire (10 caractères minimum)');
-    if (action === 'aml_examiner') run("UPDATE aml_alertes SET statut = 'en_examen', traite_par = ?, updated_at = ? WHERE id = ?", op.nom, now, a.id);
-    if (action === 'aml_classer') run("UPDATE aml_alertes SET statut = 'classee', traite_par = ?, motif = ?, updated_at = ? WHERE id = ?", op.nom, reason, now, a.id);
+    if (action === 'aml_examiner') await run("UPDATE aml_alertes SET statut = 'en_examen', traite_par = ?, updated_at = ? WHERE id = ?", op.nom, now, a.id);
+    if (action === 'aml_classer') await run("UPDATE aml_alertes SET statut = 'classee', traite_par = ?, motif = ?, updated_at = ? WHERE id = ?", op.nom, reason, now, a.id);
     let decl = null;
     if (action === 'aml_declarer') {
       decl = 'DS-' + new Date(now).toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-      const k = a.sujet ? get('SELECT * FROM kyc WHERE sujet = ?', a.sujet) : null, tel = a.sujet ? a.sujet.split('|')[1] : '';
-      const ops = tel ? all("SELECT at, data FROM events WHERE type = 'commande' AND at > ? ORDER BY at", now - 90 * 86400000).map((e) => Object.assign({ at: e.at }, json(e.data, {}))).filter((x) => digits(x.phone || x.tel) === tel).map((x) => ({ date: new Date(x.at).toISOString(), commande: x.id, montant: int(x.total), quartier: x.quartier || '' })) : [];
+      const k = a.sujet ? await get('SELECT * FROM kyc WHERE sujet = ?', a.sujet) : null, tel = a.sujet ? a.sujet.split('|')[1] : '';
+      const ops = tel ? (await all("SELECT at, data FROM events WHERE type = 'commande' AND at > ? ORDER BY at", now - 90 * 86400000)).map((e) => Object.assign({ at: e.at }, json(e.data, {}))).filter((x) => digits(x.phone || x.tel) === tel).map((x) => ({ date: new Date(x.at).toISOString(), commande: x.id, montant: int(x.total), quartier: x.quartier || '' })) : [];
       const contenu = {
         reference: decl, preparee_le: new Date(now).toISOString(), declarant: { service: 'Conformité Ménagère Pro', operateur: op.nom },
         destinataire: 'CENTIF (cellule nationale de traitement des informations financières)',
         sujet: { identifiant: a.sujet, nom: a.nom, profil: a.profil, telephone: tel, identite: k ? { naissance: k.naissance, nationalite: k.nationalite, piece: k.piece_type, numero: k.piece_num, validite: k.piece_expiration, ppe: k.ppe, ppe_fonction: k.ppe_fonction, origine_fonds: k.fonds, niveau_kyc: k.niveau, statut_kyc: k.statut, risque: k.risque_niveau } : null },
         alerte: { id: a.id, regle: `${a.regle} · ${RULES[a.regle].label}`, gravite: a.gravite, detail: a.detail, montant: a.montant, date: new Date(a.created_at).toISOString() },
-        autres_alertes: a.sujet ? all('SELECT id, regle, detail, created_at FROM aml_alertes WHERE sujet = ? AND id != ?', a.sujet, a.id).map((x) => ({ id: x.id, regle: x.regle, detail: x.detail, date: new Date(x.created_at).toISOString() })) : [],
+        autres_alertes: a.sujet ? (await all('SELECT id, regle, detail, created_at FROM aml_alertes WHERE sujet = ? AND id != ?', a.sujet, a.id)).map((x) => ({ id: x.id, regle: x.regle, detail: x.detail, date: new Date(x.created_at).toISOString() })) : [],
         operations_90_jours: ops, analyse: reason,
         rappel: 'Document confidentiel. Interdiction d’informer la personne concernée ou des tiers.',
       };
-      run('INSERT INTO aml_declarations (id, alerte_id, sujet, nom, montant, contenu, par, at) VALUES (?,?,?,?,?,?,?,?)', decl, a.id, a.sujet, a.nom, a.montant, JSON.stringify(contenu), op.nom, now);
-      run("UPDATE aml_alertes SET statut = 'declaree', traite_par = ?, motif = ?, updated_at = ? WHERE id = ?", op.nom, reason, now, a.id);
+      await run('INSERT INTO aml_declarations (id, alerte_id, sujet, nom, montant, contenu, par, at) VALUES (?,?,?,?,?,?,?,?)', decl, a.id, a.sujet, a.nom, a.montant, JSON.stringify(contenu), op.nom, now);
+      await run("UPDATE aml_alertes SET statut = 'declaree', traite_par = ?, motif = ?, updated_at = ? WHERE id = ?", op.nom, reason, now, a.id);
     }
-    if (a.sujet) rescore(a.sujet);
+    if (a.sujet) await rescore(a.sujet);
     const label = { aml_examiner: 'Alerte AML mise en examen', aml_classer: 'Alerte AML classée sans suite', aml_declarer: 'Déclaration de soupçon préparée' }[action];
-    const au = audit.write(op, label, { type: 'aml', id: a.id, label: `${a.regle} · ${a.nom || a.sujet || ''}` }, decl ? `${decl} · ${reason}` : reason, ip);
-    hq(op, au, { kind: action, id: a.id });
+    const au = await audit.write(op, label, { type: 'aml', id: a.id, label: `${a.regle} · ${a.nom || a.sujet || ''}` }, decl ? `${decl} · ${reason}` : reason, ip);
+    await hq(op, au, { kind: action, id: a.id });
     return { ok: true, audit: au, declaration: decl };
   }
 
   /* --- identité et compte --- */
-  const k = get('SELECT * FROM kyc WHERE sujet = ?', String(body.target || ''));
+  const k = await get('SELECT * FROM kyc WHERE sujet = ?', String(body.target || ''));
   if (!k) return fail(404, 'identité introuvable');
   if (!inScope(op, k.profil, null)) return fail(403, 'hors de ton périmètre');
   if (action === 'kyc_faux_positif') {
     if (!can(op, 'aml.traiter')) return fail(403, 'réservé à la conformité');
     if (reason.length < 10) return fail(422, 'justification obligatoire (10 caractères minimum)');
-    run('UPDATE kyc SET faux_positif = 1, updated_at = ? WHERE sujet = ?', now, k.sujet); rescore(k.sujet);
-    const au = audit.write(op, 'Criblage levé (faux positif)', { type: 'kyc', id: k.sujet, label: k.nom || k.sujet }, reason, ip);
-    hq(op, au, { kind: action, id: k.sujet });
+    await run('UPDATE kyc SET faux_positif = 1, updated_at = ? WHERE sujet = ?', now, k.sujet); await rescore(k.sujet);
+    const au = await audit.write(op, 'Criblage levé (faux positif)', { type: 'kyc', id: k.sujet, label: k.nom || k.sujet }, reason, ip);
+    await hq(op, au, { kind: action, id: k.sujet });
     return { ok: true, audit: au };
   }
   if (action === 'kyc_valider' || action === 'kyc_refuser') {
@@ -263,17 +266,17 @@ function decide(op, body, ip) {
       if (k.ppe && k.ppe !== 'Non' && !can(op, 'aml.traiter')) return fail(403, 'personne politiquement exposée : validation réservée à la conformité');
       if (k.risque_niveau === 'eleve' && !can(op, 'aml.traiter')) return fail(403, 'risque élevé : validation réservée à la conformité');
       const niveau = +body.niveau === 3 && ['grossiste', 'boutiquier'].includes(k.profil) ? 3 : 2;
-      if (niveau === 3 && k.profil === 'grossiste' && k.dossier_id && !(get('SELECT rccm_verifie FROM grossistes WHERE dossier_id = ?', k.dossier_id) || {}).rccm_verifie) return fail(422, 'niveau 3 : registre du commerce à vérifier d’abord');
-      run("UPDATE kyc SET statut = 'verifie', niveau = ?, verifie_par = ?, verifie_at = ?, motif = NULL, updated_at = ? WHERE sujet = ?", niveau, op.id, now, now, k.sujet);
-      const au = audit.write(op, `Identité vérifiée (niveau ${niveau})`, { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, `${k.piece_type || ''} ${k.piece_num || ''}`.trim(), ip);
-      app(op, { target: k.sujet, role: k.profil, action: 'kyc', niveau, reason: '' });
-      hq(op, au, { kind: action, id: k.sujet });
+      if (niveau === 3 && k.profil === 'grossiste' && k.dossier_id && !((await get('SELECT rccm_verifie FROM grossistes WHERE dossier_id = ?', k.dossier_id)) || {}).rccm_verifie) return fail(422, 'niveau 3 : registre du commerce à vérifier d’abord');
+      await run("UPDATE kyc SET statut = 'verifie', niveau = ?, verifie_par = ?, verifie_at = ?, motif = NULL, updated_at = ? WHERE sujet = ?", niveau, op.id, now, now, k.sujet);
+      const au = await audit.write(op, `Identité vérifiée (niveau ${niveau})`, { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, `${k.piece_type || ''} ${k.piece_num || ''}`.trim(), ip);
+      await app(op, { target: k.sujet, role: k.profil, action: 'kyc', niveau, reason: '' });
+      await hq(op, au, { kind: action, id: k.sujet });
       return { ok: true, audit: au, niveau };
     }
-    run("UPDATE kyc SET statut = 'refuse', motif = ?, verifie_par = ?, verifie_at = ?, updated_at = ? WHERE sujet = ?", reason, op.id, now, now, k.sujet);
-    const au = audit.write(op, 'Identité refusée', { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, reason, ip);
-    app(op, { target: k.sujet, role: k.profil, action: 'kyc_refus', reason });
-    hq(op, au, { kind: action, id: k.sujet });
+    await run("UPDATE kyc SET statut = 'refuse', motif = ?, verifie_par = ?, verifie_at = ?, updated_at = ? WHERE sujet = ?", reason, op.id, now, now, k.sujet);
+    const au = await audit.write(op, 'Identité refusée', { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, reason, ip);
+    await app(op, { target: k.sujet, role: k.profil, action: 'kyc_refus', reason });
+    await hq(op, au, { kind: action, id: k.sujet });
     return { ok: true, audit: au };
   }
   // suspendre / réactiver : conformité seulement ; l'application ne reçoit qu'un message neutre
@@ -281,29 +284,29 @@ function decide(op, body, ip) {
   if (action === 'suspendre') {
     if (k.statut === 'suspendu') return fail(409, 'compte déjà suspendu');
     if (reason.length < 10) return fail(422, 'motif interne obligatoire (10 caractères minimum, jamais envoyé à la personne)');
-    run("UPDATE kyc SET statut_avant = statut, statut = 'suspendu', updated_at = ? WHERE sujet = ?", now, k.sujet);
-    const au = audit.write(op, 'Compte suspendu (conformité)', { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, reason, ip);
-    app(op, { target: k.sujet, role: k.profil, action: 'suspendre', reason: NEUTRE });
-    hq(op, au, { kind: action, id: k.sujet });
+    await run("UPDATE kyc SET statut_avant = statut, statut = 'suspendu', updated_at = ? WHERE sujet = ?", now, k.sujet);
+    const au = await audit.write(op, 'Compte suspendu (conformité)', { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, reason, ip);
+    await app(op, { target: k.sujet, role: k.profil, action: 'suspendre', reason: NEUTRE });
+    await hq(op, au, { kind: action, id: k.sujet });
     return { ok: true, audit: au };
   }
   if (k.statut !== 'suspendu') return fail(409, 'compte non suspendu');
-  run('UPDATE kyc SET statut = COALESCE(statut_avant, \'en_verification\'), statut_avant = NULL, updated_at = ? WHERE sujet = ?', now, k.sujet);
-  const au = audit.write(op, 'Compte réactivé (conformité)', { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, reason, ip);
-  app(op, { target: k.sujet, role: k.profil, action: 'reactiver', reason: '', niveau: k.niveau, statut: k.statut_avant || 'en_verification' });
-  hq(op, au, { kind: action, id: k.sujet });
+  await run('UPDATE kyc SET statut = COALESCE(statut_avant, \'en_verification\'), statut_avant = NULL, updated_at = ? WHERE sujet = ?', now, k.sujet);
+  const au = await audit.write(op, 'Compte réactivé (conformité)', { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, reason, ip);
+  await app(op, { target: k.sujet, role: k.profil, action: 'reactiver', reason: '', niveau: k.niveau, statut: k.statut_avant || 'en_verification' });
+  await hq(op, au, { kind: action, id: k.sujet });
   return { ok: true, audit: au };
 }
 // HQ : ligne d'audit + signal « conformité » (les opérateurs concernés rechargent leur état)
-function hq(op, au, msg) {
+async function hq(op, au, msg) {
   rt.broadcast('hq', 'audit', { seq: au.seq, at: au.at, operateur: au.operateur, action: au.action, cible: au.cible || '', detail: au.detail || '', hash: au.hash }, { filter: (c) => can(c.op, 'audit.lire') });
   rt.broadcast('hq', 'aml', Object.assign({ at: Date.now(), operator: op.nom }, msg), { filter: (c) => can(c.op, 'aml.lire') || can(c.op, 'kyc.lire') });
 }
 // Application : décision au même format que les dossiers { target, role, action, reason, operator, at }
-function app(op, d) {
+async function app(op, d) {
   const m = Object.assign({ operator: 'Équipe Ménagère Pro', at: Date.now() }, d);
-  rt.broadcast('app', 'decision', m);
-  webhooks.enqueue(Object.assign({ type: 'decision', profil: d.role }, m));
+  await rt.toApp(m);
+  await webhooks.enqueue(Object.assign({ type: 'decision', profil: d.role }, m));
 }
 
 module.exports = { upsertKyc, evaluate, state, decide, screen, rules, ACTIONS, PROFIL_ROLE };

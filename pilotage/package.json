@@ -1,0 +1,24 @@
+{
+  "name": "menagere-pro-hq",
+  "private": true,
+  "description": "Centre de pilotage interne Ménagère Pro (HQ) : interface et API",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node server.js --dev",
+    "start": "node server.js",
+    "test": "node tools/e2e.js",
+    "vercel-build": "node tools/build-front.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@vercel/blob": "2.9.0",
+    "@vercel/functions": "3.12.0",
+    "pg": "8.23.1"
+  },
+  "overrides": {
+    "zod": "4.6.7"
+  }
+}

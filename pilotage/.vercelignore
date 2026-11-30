@@ -1,7 +1,9 @@
-# envoyé à Vercel : seulement ce qu'il faut pour construire l'interface (tools/build-front.js)
+# envoyé à Vercel par la CLI : le code (interface + fonction api/), jamais les secrets ni les données locales
 .env
 .env.*
 data/
 backend/data/
 public-hq/
+node_modules/
 *.sqlite
+*.sqlite-*
