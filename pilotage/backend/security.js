@@ -105,7 +105,7 @@ function verifyBody(secret, body, header) {
   return safeEq(m[2], hmac(secret, `${m[1]}.${body}`));
 }
 // liens de fichiers signés (images et vidéos affichées dans HQ sans en-tête Authorization)
-function signedFileUrl(id, ttlMs = 6 * 3600e3) { const exp = Date.now() + ttlMs; return `/api/files/${id}?exp=${exp}&sig=${hmac(cfg.SERVER_SECRET, `${id}.${exp}`)}`; }
+function signedFileUrl(id, ttlMs = 6 * 3600e3) { const exp = Date.now() + ttlMs; return `${cfg.PUBLIC_URL || ''}/api/files/${id}?exp=${exp}&sig=${hmac(cfg.SERVER_SECRET, `${id}.${exp}`)}`; }
 function checkFileSig(id, exp, sig) { return +exp > Date.now() && safeEq(sig, hmac(cfg.SERVER_SECRET, `${id}.${exp}`)); }
 
 /* ---------- Limitation de débit (par IP et par route) ---------- */

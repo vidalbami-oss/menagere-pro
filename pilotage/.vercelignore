@@ -1,0 +1,7 @@
+# envoyé à Vercel : seulement ce qu'il faut pour construire l'interface (tools/build-front.js)
+.env
+.env.*
+data/
+backend/data/
+public-hq/
+*.sqlite

@@ -27,6 +27,7 @@ menagere-pro-android/android/local.properties
 Menagere-Pro-v1/
 Pilotage-interne/
 Menagere-Pro-Web/
+pilotage/public-hq/
 .build-web-tmp/
 
 # Fichiers trop lourds pour GitHub (> 100 Mo)

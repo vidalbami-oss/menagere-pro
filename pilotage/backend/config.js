@@ -35,6 +35,9 @@ if (PROD && corsOrigins.includes('*')) { console.error('[config] CORS_ORIGINS=* 
 module.exports = {
   ROOT, DATA, PROD,
   PORT: +env('PORT', 5180),
+  // adresse publique du serveur (ex. https://hq-api.exemple.ci) quand l'interface HQ est servie ailleurs (Vercel) :
+  // les liens signés des pièces deviennent absolus. Vide = même origine.
+  PUBLIC_URL: env('PUBLIC_URL', '').replace(/\/+$/, ''),
   HOST: env('HOST', '0.0.0.0'),
   DB_PATH: path.resolve(DATA, env('DB_FILE', 'hq.sqlite')),
   UPLOAD_DIR: path.join(DATA, 'uploads'),
