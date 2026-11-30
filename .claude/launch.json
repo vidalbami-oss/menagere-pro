@@ -8,6 +8,12 @@
       "port": 5173
     },
     {
+      "name": "menagere-pro-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["menagere-pro/tools/serve.js", "5175", "Menagere-Pro-Web"],
+      "port": 5175
+    },
+    {
       "name": "pilotage",
       "runtimeExecutable": "node",
       "runtimeArgs": ["pilotage/server.js"],

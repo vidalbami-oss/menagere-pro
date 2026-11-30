@@ -358,7 +358,7 @@
   const prevEnter = MP.flow.enter;
   MP.flow.enter = function (space, screen, root) {
     prevEnter(space, screen, root);
-    if (space === 'menagere' && screen === 'magic' && root) mount(root);
+    if ((space === 'menagere' || space === 'boutique') && screen === 'magic' && root) mount(root);
   };
   window.addEventListener('hashchange', () => { if (ui) ui.close(); });
 

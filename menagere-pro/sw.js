@@ -4,7 +4,7 @@
    La notification reste affichée jusqu'à une action (requireInteraction), vibre, et propose
    « Accepter / Voir » et « Couper ». Le son de la notification est celui du téléphone : un service worker
    ne peut pas jouer la sonnerie Web Audio ; dès que l'appli est ouverte, la sonnerie complète prend le relais. */
-const CACHE = 'menagere-pro-v16';
+const CACHE = 'menagere-pro-v17';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

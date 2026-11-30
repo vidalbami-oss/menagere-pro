@@ -15,8 +15,10 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const store = { get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (_) {} } };
+  const PHOTO_KEY = () => (location.hash.startsWith('#/boutique/') ? 'mp.magic.boutique.photo' : 'mp.magic.photo'); // une photo par espace
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const DEMO_SPEECH = 'deux kilos de tomates et un sac de cinq kilos de riz et une bouteille d’huile';
+  const DEMO_SPEECH_PRO = 'cinq sacs de riz et deux cartons d’huile et cinquante kilos de tomates';
 
   const IC = {
     write: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
@@ -104,7 +106,7 @@
       note.textContent = why || 'Démo : dictée simulée (reconnaissance vocale indisponible ici).';
       setSt('listen', 'Je t’écoute… (simulation)');
       level(() => 0.35 + 0.45 * Math.abs(Math.sin(performance.now() / 260)));
-      const words = DEMO_SPEECH.split(' '); let i = 0;
+      const words = (location.hash.startsWith('#/boutique/') ? DEMO_SPEECH_PRO : DEMO_SPEECH).split(' '); let i = 0;
       const step = () => {
         if (!on) return;
         live.textContent = words.slice(0, ++i).join(' ');
@@ -227,7 +229,7 @@
       if (a === 'focus') ta.focus();
       else if (a === 'scan') MP.scan && MP.scan.open({ from: b, target: ta, title: 'Scanner ma liste' });
       else if (a === 'shoot' || a === 'import') MP.scan && MP.scan.open({ from: b, target: ta, title: 'Photographier ma liste', keepImage: true, startWith: a === 'import' ? 'import' : null,
-        onDone: ({ image }) => { if (image) { store.set('mp.magic.photo', image); photoCard(root, image); } } });
+        onDone: ({ image }) => { if (image) { store.set(PHOTO_KEY(), image); photoCard(root, image); } } });
       else if (a === 'mic') dict && dict.toggle();
       else if (a === 'simulate') dict && dict.simulate();
     });
@@ -239,11 +241,11 @@
     });
     root.addEventListener('click', (e) => {
       const b = e.target.closest('.mm-photo [data-mm]'); if (!b) return;
-      if (b.dataset.mm === 'share') share(store.get('mp.magic.photo'));
-      if (b.dataset.mm === 'unphoto') { store.set('mp.magic.photo', null); photoCard(root, null); }
+      if (b.dataset.mm === 'share') share(store.get(PHOTO_KEY()));
+      if (b.dataset.mm === 'unphoto') { store.set(PHOTO_KEY(), null); photoCard(root, null); }
     });
 
-    const saved = store.get('mp.magic.photo'); if (saved) photoCard(root, saved);
+    const saved = store.get(PHOTO_KEY()); if (saved) photoCard(root, saved);
     setMode(store.get('mp.magic.mode') || 'write', false);
     const stopOnLeave = () => { if (dict) dict.destroy(); removeEventListener('hashchange', stopOnLeave); };
     addEventListener('hashchange', stopOnLeave);
@@ -252,7 +254,7 @@
   const prevEnter = MP.flow.enter;
   MP.flow.enter = function (space, screen, root) {
     prevEnter(space, screen, root);
-    if (space === 'menagere' && screen === 'magic' && root) mount(root);
+    if ((space === 'menagere' || space === 'boutique') && screen === 'magic' && root) mount(root);
   };
   MP.magicModes = { fromSpeech };
 })();

@@ -1,0 +1,19 @@
+/* Invite d'installation de l'application web (js/install.js) */
+.mp-install {
+  position: fixed; z-index: 60; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  width: min(420px, calc(100vw - 24px)); transform: translate(-50%, 16px); opacity: 0;
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 10px 10px 10px 12px; border-radius: 16px; background: #fff; color: var(--nuit, #16241c);
+  border: 1px solid var(--bordure, #dfe6e1); box-shadow: 0 10px 30px rgba(23, 56, 38, .16);
+  transition: opacity .22s ease-out, transform .22s ease-out;
+}
+.mp-install.on { opacity: 1; transform: translate(-50%, 0); }
+.mp-install img { border-radius: 10px; border: 1px solid var(--bordure, #dfe6e1); }
+.mp-install-txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 16px; color: #5d6b63; }
+.mp-install-txt b { font-size: 14px; line-height: 20px; color: var(--nuit, #16241c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-install-go {
+  border: 0; border-radius: 999px; padding: 8px 14px; min-height: 40px; display: inline-flex; align-items: center;
+  background: var(--vert, #2e8558); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer;
+}
+.mp-install-x { border: 0; background: none; font-size: 22px; line-height: 1; width: 28px; height: 40px; color: #6b7a72; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .mp-install { transition: none; } }

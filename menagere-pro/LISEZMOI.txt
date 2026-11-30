@@ -20,6 +20,8 @@ Contenu : application complète, 399 écrans, 6 espaces
    - Ouvrir l'adresse sur le téléphone avec Chrome (Android) ou Safari (iPhone).
    - Menu ⋮ → « Installer l'application » (Android) / Partager → « Sur l'écran d'accueil » (iPhone).
    L'icône Ménagère Pro apparaît alors comme une application normale.
+   Version web prête à héberger : « node tools/build-web.js » crée le dossier Menagere-Pro-Web
+   (et Menagere-Pro-Web.zip) avec la page telecharger.html : installer, APK Android, version ordinateur.
 
 3) À L'OUVERTURE
    L'application demande « Qui es-tu ? » : Ménagère, Boutique du quartier, Grossiste,

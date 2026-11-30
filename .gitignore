@@ -18,12 +18,16 @@ menagere-pro-android/android/.gradle/
 menagere-pro-android/android/local.properties
 **/.gradle/
 *.apk
+# APK publié sur la page de téléchargement (Netlify le copie depuis Git)
+!menagere-pro-android/release/Menagere-Pro.apk
 *.aab
 
 # Archives et copies générées
 *.zip
 Menagere-Pro-v1/
 Pilotage-interne/
+Menagere-Pro-Web/
+.build-web-tmp/
 
 # Fichiers trop lourds pour GitHub (> 100 Mo)
 *.fig
@@ -32,3 +36,6 @@ Pilotage-interne/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Local Netlify folder
+.netlify

@@ -23,6 +23,7 @@ MP.add('boutique', {
       <h2 class="h2">Vos produits en mouvement</h2>
       <a class="card tight" data-go="products"><p class="card-title">Meilleure vente • Riz local</p><p class="card-text">4 sacs vendus aujourd’hui</p></a>
       <a class="card tight" data-go="wholesalers"><p class="card-title">Tomates • En rupture</p><p class="card-text">Commander du stock</p></a>
+      <a class="card tight" data-go="magic"><p class="card-title">Liste magique de réassort</p><p class="card-text">Votre liste en vrac, la commande aux grossistes</p></a>
       <a class="card tight" data-go="money"><p class="card-title">Votre argent</p><p class="card-text">Solde : 85 500 F • Versement vendredi</p></a>`,
     actions: `<a class="btn" data-go="baskets">Préparer les paniers</a>`,
   },
@@ -224,6 +225,7 @@ MP.add('boutique', {
       <div class="field"><label for="b-ws-search">Rechercher</label><input id="b-ws-search" class="input" type="search" placeholder="Produit ou grossiste"></div>
       <button class="card tight" data-go="wholesalecatalog"><p class="card-title">Dépôt du Vivrier</p><p class="card-text">Riz et céréales • Mar / Ven • Minimum 15 000 F</p></button>
       <button class="card tight" data-go="wholesalecatalog"><p class="card-title">Coopérative du Frais</p><p class="card-text">Légumes • Lun / Mer / Ven • Minimum 5 000 F</p></button>
+      <a class="card tight pale" data-go="magic"><p class="card-title">Liste magique de réassort</p><p class="card-text">Écrivez, dictez ou photographiez votre liste : on compose la commande.</p></a>
       <button class="card tight" data-go="supplycart"><p class="card-title">Refaire le dernier approvisionnement</p><p class="card-text">26 000 F • 2 grossistes</p></button>
       <button class="card tight" data-go="states-wholesalers"><p class="card-title">États de la liste</p></button>`,
     actions: `<a class="btn" data-go="wholesalecatalog">Voir le catalogue</a>`,

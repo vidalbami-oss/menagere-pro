@@ -36,8 +36,9 @@
     'Banane plantain': ['Huile végétale raffinée', 'Œufs'], 'Gombo frais': ['Poisson fumé (kong)', 'Piment frais'],
   };
 
+  const FRESH = new Set(['legumes', 'fruits', 'poisson', 'viande', 'vivrier']);
   const NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, demi: 0.5 };
-  const UNIT = /^(kg|kilos?|g|grammes?|l|litres?|sacs?|tas|pi[eè]ces?|bo[iî]tes?|paquets?|bouteilles?|mains?|bottes?|plaquettes?|sachets?|boules?)\b\.?/i;
+  const UNIT = /^(kg|kilos?|g|grammes?|l|litres?|sacs?|tas|pi[eè]ces?|bo[iî]tes?|paquets?|bouteilles?|mains?|bottes?|plaquettes?|sachets?|boules?|cartons?|caisses?|lots?|r[eé]gimes?|bidons?|casiers?|seaux?|cageots?|colis|packs?|plateaux?)\b\.?/i;
   const QTY = /^(\d+(?:[.,]\d+)?(?![\d.,])|(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|demi)\b)\s*/i; // « 5kg » accepté
 
   // « 1 sac de 5 kg de riz » → { n: 1, unit: 'sac', kg: 5, rest: 'riz' }
@@ -83,13 +84,35 @@
     return a.price * p.n;
   }
 
+  /* Boutique : commande aux grossistes, au conditionnement de gros (sac, carton, caisse…) */
+  let SPACE = 'menagere';
+  const isPro = () => SPACE === 'boutique';
+  // contenance d'un conditionnement en kg ou L : « Sac 25 kg » → 25, « Carton 12 × 1 L » → 12, « Carton 20 × 500 g » → 10
+  function packKg(pack) {
+    const t = norm(pack), k = { kg: 1, g: 0.001, l: 1, cl: 0.01, ml: 0.001 };
+    const x = t.match(/(\d+)\s*×\s*(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml)\b/);
+    if (x) return +x[1] * parseFloat(x[2].replace(',', '.')) * k[x[3]];
+    const m = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml)\b/);
+    return m ? parseFloat(m[1].replace(',', '.')) * k[m[2]] : null;
+  }
+  // « 50 kg de tomates » → 2 caisses de 25 kg ; « 5 sacs de riz » → 5 sacs
+  function estimateGros(p, a) {
+    const k = packKg(a.pack);
+    let packs = p.n;
+    if (p.kg) packs = k ? Math.ceil((p.kg * p.n) / k - 1e-9) : Math.round(p.kg * p.n);
+    packs = Math.max(1, packs);
+    return { packs, price: packs * a.packPrice };
+  }
+  const SUPPLIER = (a) => (FRESH.has(a.rayon) ? { id: 'frais', name: 'Coopérative du Frais', min: 5000 } : { id: 'vivrier', name: 'Dépôt du Vivrier', min: 15000 });
+
   const SEP = /\s*(?:,|;|\n|\s+et\s+|\s+puis\s+)\s*/i;
-  function parseList(text) {
+  function parseList(text, gros = isPro()) {
     const out = [];
     text.split(SEP).forEach((frag, i) => {
       if (!frag.trim()) return;
       const p = parseFragment(frag), a = p.rest.length >= 2 ? findItem(p.rest) : null;
-      out.push({ key: norm(frag.trim()), frag: frag.trim(), item: a, qty: p, price: a ? estimate(p, a) : 0, i });
+      const g = a && gros ? estimateGros(p, a) : null;
+      out.push({ key: norm(frag.trim()), frag: frag.trim(), item: a, qty: p, packs: g ? g.packs : 0, price: a ? (g ? g.price : estimate(p, a)) : 0, i });
     });
     return out;
   }
@@ -120,6 +143,7 @@
   const phraseFor = (a) => {
     const u = norm(a.unit), name = a.name.toLowerCase();
     const de = /^[aeiouhœy]/.test(norm(name)) ? 'd’' : 'de ';
+    if (isPro()) return `1 ${norm(a.pack).split(' ')[0]} ${de}${name}`;
     if (/^1 kg$/.test(u)) return `1 kg ${de}${name}`;
     if (/^(tas|botte|main|piece|boule|sachet)/.test(u)) return `1 ${u.split(' ')[0]} ${de}${name}`;
     return `1 ${name}`;
@@ -144,14 +168,15 @@
   }
 
   /* ---------- Mémoire de la liste (sessionStorage) ---------- */
-  const KEY = 'mp.magic';
-  function readSaved() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (_) { return null; } }
-  function save(obj) { try { sessionStorage.setItem(KEY, JSON.stringify({ ...(readSaved() || {}), ...obj })); } catch (_) {} }
+  const KEY = () => (isPro() ? 'mp.magic.boutique' : 'mp.magic');
+  function readSaved() { try { return JSON.parse(sessionStorage.getItem(KEY()) || 'null'); } catch (_) { return null; } }
+  function save(obj) { try { sessionStorage.setItem(KEY(), JSON.stringify({ ...(readSaved() || {}), ...obj })); } catch (_) {} }
 
   // D'où vient-on en ouvrant l'estimation ? Seule la liste tapée remplace l'exemple ;
   // les parcours voix et photo gardent leur exemple fixe.
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-go="estimate"]')) return;
+    if (!e.target.closest('[data-go="estimate"], [data-go="magic-estimate"]')) return;
+    if (/^#\/(menagere|boutique)\//.test(location.hash)) SPACE = location.hash.split('/')[1];
     const ta = document.querySelector('#m-magic-list[data-mg]');
     if (ta) {
       const b = document.querySelector('#m-magic-budget');
@@ -159,10 +184,10 @@
     } else save({ src: 'other' });
   }, true);
 
-  const FRESH = new Set(['legumes', 'fruits', 'poisson', 'viande', 'vivrier']);
   const fmtNum = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
   function qtyLabel(r) {
     const q = r.qty, a = r.item;
+    if (r.packs) return `${fmtNum(r.packs)} × ${a.pack}`;
     if (q.kg) { const t = q.kg * q.n; return t < 1 ? `${fmtNum(t * 1000)} g` : `${fmtNum(t)} kg`; }
     if (q.unit) return `${fmtNum(q.n)} ${q.unit}`;
     return q.n > 1 ? `${fmtNum(q.n)} × ${a.unit}` : a.unit;
@@ -201,6 +226,37 @@
     if (h2) { const next = h2.nextElementSibling; if (next && next.matches('p.p')) next.remove(); h2.remove(); }
   }
 
+  // Écran boutique « Votre commande estimée » : la liste répartie par grossiste, au prix de gros
+  function renderGrosEstimate(root) {
+    const host = root.querySelector('.mg-est-host');
+    if (!host) return;
+    const s = readSaved() || {};
+    const rows = parseList(s.text || '', true);
+    if (!rows.length) {
+      host.innerHTML = '<p class="p">Votre liste est vide pour le moment.</p><a class="card tight" data-go="magic"><p class="card-title">Écrire ma liste de réassort</p><p class="card-text">Ajoutez vos articles, on répartit la commande entre vos grossistes.</p></a>';
+      return;
+    }
+    const groups = new Map(), unknown = [];
+    rows.forEach((r) => {
+      if (!r.item) { unknown.push(r); return; }
+      const sup = SUPPLIER(r.item);
+      if (!groups.has(sup.id)) groups.set(sup.id, { sup, rows: [], total: 0 });
+      const g = groups.get(sup.id); g.rows.push(r); g.total += r.price;
+    });
+    let total = 0, html = '';
+    groups.forEach(({ sup, rows: rs, total: t }) => {
+      total += t;
+      const ok = t >= sup.min;
+      html += `<h2 class="h2">${esc(sup.name)}</h2>` + rs.map((r) => `<a class="card tight" data-go="wholesalecatalog">${MP.catalogue.thumb(r.item, true, 'line-thumb cat-thumb')}<p class="card-title">${esc(r.item.name)} • ${esc(qtyLabel(r))}</p><p class="card-text">${fmtNum(r.packs)} × ${fcfa(r.item.packPrice)} = <b class="t-deep">${fcfa(r.price)}</b></p></a>`).join('')
+        + `<p class="small ${ok ? 't-green' : 'mg-over'}">Sous-total ${fcfa(t)} • ${ok ? `minimum ${fcfa(sup.min)} atteint` : `il manque ${fcfa(sup.min - t)} pour le minimum de ${fcfa(sup.min)}`}</p>`;
+    });
+    if (unknown.length) html += '<h2 class="h2">À préciser</h2>' + unknown.map((r) => `<div class="card tight"><p class="card-title">${esc(r.frag)}</p><p class="card-text">Introuvable chez vos grossistes · précisez le nom</p></div>`).join('');
+    const fee = 1000, budget = s.budget || 0, sum = total + fee;
+    const budgetTxt = !budget ? '' : sum <= budget ? ` Budget ${fcfa(budget)} respecté.` : ` <span class="mg-over">Budget ${fcfa(budget)} dépassé de ${fcfa(sum - budget)}.</span>`;
+    html += `<h2 class="h2">Total • ${fcfa(sum)}</h2><p class="p">Marchandises ${fcfa(total)} + livraison ${fcfa(fee)}.${budgetTxt} Prix de gros indicatifs, quantités confirmées par chaque grossiste.</p>`;
+    host.innerHTML = html;
+  }
+
   /* ---------- Montage sur l'écran « magic » ---------- */
   function mount(root) {
     const old = root.querySelector('#m-magic-list');
@@ -224,12 +280,12 @@
 
     const help = document.createElement('p');
     help.id = 'mg-help'; help.className = 'small mg-help';
-    help.textContent = 'Écris librement. Sépare tes articles par une virgule ou un retour à la ligne. Touche une suggestion, ou Tab, pour l’ajouter.';
+    help.textContent = isPro() ? 'Écrivez librement : « 5 sacs de riz, 2 cartons d’huile, 50 kg de tomates ». Touchez une suggestion, ou Tab, pour l’ajouter.' : 'Écris librement. Sépare tes articles par une virgule ou un retour à la ligne. Touche une suggestion, ou Tab, pour l’ajouter.';
     const sugg = document.createElement('div');
     sugg.className = 'mg-sugg'; sugg.setAttribute('role', 'group'); sugg.setAttribute('aria-label', 'Suggestions');
     const prev = document.createElement('section');
     prev.className = 'mg-preview'; prev.setAttribute('aria-live', 'polite');
-    prev.innerHTML = `<p class="mg-prev-title">Ton panier se compose</p><div class="mg-rows"></div><p class="mg-total"></p>`;
+    prev.innerHTML = `<p class="mg-prev-title">${isPro() ? 'Votre commande se compose' : 'Ton panier se compose'}</p><div class="mg-rows"></div><p class="mg-total"></p>`;
     field.append(help, sugg);
     field.after(prev);
     const rowsEl = prev.querySelector('.mg-rows'), totalEl = prev.querySelector('.mg-total');
@@ -278,7 +334,7 @@
         let el = keep.get(key);
         if (!el) { el = document.createElement('div'); el.className = 'mg-row mg-in'; el.dataset.key = key; }
         const html = r.item
-          ? `<span class="mg-row-name">${esc(r.frag)}</span><span class="mg-row-meta">${esc(r.item.name)} · ${esc(r.item.rayonName)}</span><b class="mg-row-price">≈ ${fcfa(r.price)}</b>`
+          ? `<span class="mg-row-name">${esc(r.frag)}</span><span class="mg-row-meta">${esc(r.item.name)} · ${isPro() ? esc(qtyLabel(r) + ' · ' + SUPPLIER(r.item).name) : esc(r.item.rayonName)}</span><b class="mg-row-price">≈ ${fcfa(r.price)}</b>`
           : `<span class="mg-row-name">${esc(r.frag)}</span><span class="mg-row-meta">On le cherchera pour toi</span><b class="mg-row-price mg-q">à préciser</b>`;
         if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
         el.classList.toggle('is-unknown', !r.item);
@@ -288,7 +344,7 @@
       });
       keep.forEach((el) => { el.classList.add('mg-out'); setTimeout(() => el.remove(), 160); });
       const budget = parseInt(((budgetIn && budgetIn.value) || '').replace(/\D/g, ''), 10) || 0;
-      const fee = parsed.length ? 500 : 0;
+      const fee = parsed.length ? (isPro() ? 1000 : 500) : 0;
       prev.classList.toggle('on', parsed.length > 0);
       totalEl.innerHTML = parsed.length
         ? `Estimation ≈ <b>${fcfa(total + fee)}</b> <span class="small">(dont livraison ${fcfa(fee)}${unknown ? `, ${unknown} article${unknown > 1 ? 's' : ''} à préciser` : ''})</span>`
@@ -352,8 +408,11 @@
   const prevEnter = MP.flow.enter;
   MP.flow.enter = function (space, screen, root) {
     prevEnter(space, screen, root);
-    if (space !== 'menagere' || !root) return;
-    if (screen === 'estimate') renderEstimate(root); else mount(root);
+    if ((space !== 'menagere' && space !== 'boutique') || !root) return;
+    SPACE = space;
+    if (space === 'menagere' && screen === 'estimate') renderEstimate(root);
+    else if (space === 'boutique' && screen === 'magic-estimate') renderGrosEstimate(root);
+    else mount(root);
   };
 
   MP.magic = { parseList, completions, findItem };

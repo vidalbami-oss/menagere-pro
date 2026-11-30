@@ -1,15 +1,25 @@
 {
+  "id": "./",
   "name": "Ménagère Pro",
   "short_name": "Ménagère Pro",
   "description": "Le quartier, au cœur de chaque livraison — Abidjan.",
   "lang": "fr",
+  "dir": "ltr",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#f6f8f5",
   "theme_color": "#173826",
+  "categories": ["shopping", "food", "lifestyle"],
   "icons": [
-    { "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "assets/icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Ma liste magique", "url": "./#/menagere/magic", "icons": [{ "src": "assets/icons/app-192.png", "sizes": "192x192" }] },
+    { "name": "Télécharger l’application", "url": "./telecharger.html", "icons": [{ "src": "assets/icons/app-192.png", "sizes": "192x192" }] }
   ]
 }

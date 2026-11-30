@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#173826">
+  <title>Télécharger Ménagère Pro</title>
+  <meta name="description" content="Installe Ménagère Pro sur ton téléphone ou ton ordinateur : application web, APK Android, iPhone.">
+  <link rel="icon" href="assets/logo.svg">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/fonts.css">
+  <style>
+    :root { --vert: #2e8558; --vert-profond: #173826; --vert-pale: #e6f2eb; --nuit: #16241c; --creme: #f6f8f5; --bordure: #dfe6e1; --mangue: #f2a541; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Poppins, system-ui, sans-serif; background: var(--creme); color: var(--nuit); line-height: 1.5; }
+    a { color: inherit; }
+    .top { background: var(--vert-profond); color: #fff; padding: 40px 20px 72px; text-align: center; }
+    .top img { width: 72px; height: 72px; border-radius: 18px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+    .top h1 { margin: 16px 0 6px; font-size: 28px; line-height: 36px; }
+    .top p { margin: 0 auto; max-width: 520px; opacity: .85; }
+    main { max-width: 880px; margin: -44px auto 0; padding: 0 16px 48px; display: grid; gap: 16px; }
+    .open { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .card { background: #fff; border: 1px solid var(--bordure); border-radius: 20px; padding: 20px; box-shadow: 0 6px 20px rgba(23,56,38,.06); }
+    .card.here { border-color: var(--vert); box-shadow: 0 0 0 3px rgba(46,133,88,.15); }
+    .card h2 { margin: 0 0 4px; font-size: 19px; line-height: 26px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card p { margin: 0 0 12px; }
+    .tag { font-size: 12px; font-weight: 600; background: var(--vert-pale); color: var(--vert-profond); border-radius: 999px; padding: 2px 10px; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 0;
+      background: var(--vert); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .btn.alt { background: #fff; color: var(--vert-profond); border: 1px solid var(--bordure); }
+    .btn[hidden] { display: none; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    ol { margin: 0 0 4px; padding-left: 20px; } li { margin: 4px 0; }
+    .small { font-size: 13px; color: #5d6b63; }
+    .link { display: flex; gap: 8px; align-items: center; background: var(--creme); border: 1px solid var(--bordure); border-radius: 12px; padding: 6px 6px 6px 12px; }
+    .link code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+    .link .btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
+    @media (prefers-reduced-motion: no-preference) { .card { animation: rise .35s ease-out both; } .card:nth-child(2) { animation-delay: .05s; } .card:nth-child(3) { animation-delay: .1s; } }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <img src="assets/icons/app-192.png" alt="">
+    <h1>Ménagère Pro</h1>
+    <p>Le quartier, au cœur de chaque livraison. Utilise l’application dans ton navigateur ou installe-la sur ton téléphone ou ton ordinateur.</p>
+  </header>
+
+  <main>
+    <section class="card open">
+      <div>
+        <h2>Application web</h2>
+        <p class="small" style="margin:0">Rien à installer : elle s’ouvre dans le navigateur et fonctionne aussi hors connexion après la première visite.</p>
+      </div>
+      <a class="btn" href="./#/">Ouvrir Ménagère Pro</a>
+    </section>
+
+    <div class="grid">
+      <section class="card" id="android">
+        <h2>Android <span class="tag">Téléphone</span></h2>
+        <p>Installe l’application web en un geste, ou télécharge le fichier APK.</p>
+        <div class="row">
+          <button class="btn" type="button" data-install hidden>Installer l’application</button>
+          <a class="btn alt" id="apk" href="telecharger/Menagere-Pro.apk" download hidden>Télécharger l’APK</a>
+        </div>
+        <p class="small" data-noprompt style="margin-top:12px">Dans Chrome : menu ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p>
+        <p class="small" id="apk-note" hidden>APK : à l’ouverture du fichier, autorise « Installer des applications inconnues » pour ton navigateur si Android le demande.</p>
+      </section>
+
+      <section class="card" id="iphone">
+        <h2>iPhone et iPad <span class="tag">Safari</span></h2>
+        <p>Apple ne permet pas d’installer un fichier : l’application s’ajoute depuis Safari.</p>
+        <ol>
+          <li>Ouvre cette page dans <b>Safari</b>.</li>
+          <li>Touche le bouton <b>Partager</b> (le carré avec une flèche).</li>
+          <li>Choisis <b>« Sur l’écran d’accueil »</b>, puis <b>Ajouter</b>.</li>
+        </ol>
+      </section>
+
+      <section class="card" id="ordinateur">
+        <h2>Ordinateur <span class="tag">Windows · Mac</span></h2>
+        <p>Dans Chrome ou Edge, installe l’application : elle s’ouvre dans sa propre fenêtre.</p>
+        <div class="row">
+          <button class="btn" type="button" data-install hidden>Installer sur cet ordinateur</button>
+          <a class="btn alt" id="zip" href="telecharger/Menagere-Pro-Ordinateur.zip" download hidden>Version hors ligne (ZIP)</a>
+        </div>
+        <p class="small" data-noprompt style="margin-top:12px">Sinon : icône d’installation à droite de la barre d’adresse.</p>
+        <p class="small" id="zip-note" hidden>ZIP : décompresse puis double-clique sur « Lancer Menagere Pro.bat ».</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Envoyer le lien sur un téléphone</h2>
+      <p class="small">Copie l’adresse et ouvre-la sur le téléphone (WhatsApp, SMS…).</p>
+      <div class="link"><code id="url"></code><button class="btn" type="button" id="copy">Copier</button></div>
+    </section>
+  </main>
+
+  <script>window.MP_INSTALL_NO_BAR = true;</script>
+  <script src="js/install.js"></script>
+  <script>
+    (function () {
+      const I = window.MP_INSTALL, ua = navigator.userAgent;
+      // mettre en avant la carte de l'appareil
+      const here = I.ios ? 'iphone' : /android/i.test(ua) ? 'android' : 'ordinateur';
+      document.getElementById(here).classList.add('here');
+
+      // bouton « Installer » seulement quand le navigateur le permet
+      const sync = () => {
+        const can = I.canPrompt(), done = I.standalone();
+        document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = !can; });
+        document.querySelectorAll('[data-noprompt]').forEach((p) => { p.hidden = can || done; });
+      };
+      document.addEventListener('mp:installable', sync);
+      document.addEventListener('mp:install', sync);
+      document.querySelectorAll('[data-install]').forEach((b) => b.addEventListener('click', () => I.install()));
+      sync();
+
+      // fichiers à télécharger : affichés seulement s'ils sont présents sur le serveur, avec leur taille
+      const size = (n) => n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.round(n / 1024) + ' Ko';
+      [['apk', 'apk-note'], ['zip', 'zip-note']].forEach(([id, note]) => {
+        const a = document.getElementById(id);
+        fetch(a.getAttribute('href'), { method: 'HEAD', cache: 'no-store' }).then((r) => {
+          if (!r.ok || /text\/html/.test(r.headers.get('content-type') || '')) return;
+          const n = +r.headers.get('content-length');
+          a.hidden = false; document.getElementById(note).hidden = false;
+          if (n) a.textContent += ' · ' + size(n);
+        }).catch(() => {});
+      });
+
+      const url = location.href.replace(/telecharger\.html.*$/, '');
+      document.getElementById('url').textContent = url;
+      document.getElementById('copy').addEventListener('click', async (e) => {
+        try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copié ✓'; }
+        catch (_) { const r = document.createRange(); r.selectNode(document.getElementById('url')); getSelection().removeAllRanges(); getSelection().addRange(r); e.target.textContent = 'Sélectionné'; }
+        setTimeout(() => { e.target.textContent = 'Copier'; }, 1600);
+      });
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+    })();
+  </script>
+</body>
+</html>
