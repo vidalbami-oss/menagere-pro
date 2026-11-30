@@ -44,12 +44,12 @@ module.exports = {
   NODE_ENV: env('NODE_ENV', 'development'),
   // conformité : seuils de surveillance anti-blanchiment (francs CFA) et plafonds par niveau KYC
   AML: {
-    SEUIL_COMMANDE: +env('AML_SEUIL_COMMANDE', 1000000),      // R1 : une opération au-dessus du seuil
+    SEUIL_COMMANDE: +env('AML_SEUIL_COMMANDE', 2000000),      // R1 : une opération au-dessus du seuil
     FRACTION_N: +env('AML_FRACTION_N', 3),                     // R2 : n opérations sous le seuil en 24 h…
     FRACTION_PART: +env('AML_FRACTION_PART', 0.5),             // … chacune ≥ 50 % du seuil, total ≥ seuil
     VELOCITE_N: +env('AML_VELOCITE_N', 10),                    // R3 : plus de n opérations en 24 h
     PLAFONDS: {                                                // R4 : plafonds par niveau (commande / mois)
-      menage: { 1: { commande: +env('KYC_N1_COMMANDE', 150000), mois: +env('KYC_N1_MOIS', 500000) }, 2: { commande: +env('KYC_N2_COMMANDE', 1000000), mois: +env('KYC_N2_MOIS', 3000000) }, 3: { commande: 5000000, mois: 15000000 } },
+      menage: { 1: { commande: +env('KYC_N1_COMMANDE', 500000), mois: +env('KYC_N1_MOIS', 1000000) }, 2: { commande: +env('KYC_N2_COMMANDE', 2000000), mois: +env('KYC_N2_MOIS', 6000000) }, 3: { commande: 5000000, mois: 15000000 } },
     },
     SANCTIONS_FILE: env('SANCTIONS_FILE', path.join(__dirname, 'sanctions.json')),
   },

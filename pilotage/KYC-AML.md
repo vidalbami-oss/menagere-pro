@@ -20,8 +20,8 @@ L'inscription reste sans pièce d'identité. La vérification est demandée seul
 
 | Niveau | Plafond par commande | Plafond par mois |
 |---|---|---|
-| 1 | 150 000 F | 500 000 F |
-| 2 | 1 000 000 F | 3 000 000 F |
+| 1 | 500 000 F | 1 000 000 F |
+| 2 | 2 000 000 F | 6 000 000 F |
 
 ### Professionnels (grossiste, boutique, préparateur, livreur)
 
@@ -62,7 +62,7 @@ Les règles sont évaluées à chaque événement reçu, dans `pilotage/backend/
 
 | Règle | Déclencheur | Gravité |
 |---|---|---|
-| R1 | une commande au-dessus du seuil (1 000 000 F) | élevée |
+| R1 | une commande au-dessus du seuil (2 000 000 F) | élevée |
 | R2 | fractionnement : au moins 3 commandes en 24 h, chacune sous le seuil, total au-dessus | élevée |
 | R3 | plus de 10 commandes en 24 h | moyenne |
 | R4 | plafond du niveau KYC dépassé | moyenne |

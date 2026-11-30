@@ -19,7 +19,7 @@
   const F = (n) => Number(n || 0).toLocaleString('fr-FR').replace(/ | /g, ' ') + ' F';
   const reduce = () => !!(MP.motion && MP.motion.reduce) || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cfg = (window.MP_CONFIG && window.MP_CONFIG.kyc) || {};
-  const PLAFONDS = Object.assign({ 1: { commande: 150000, mois: 500000 }, 2: { commande: 1000000, mois: 3000000 }, 3: { commande: 5000000, mois: 15000000 } }, cfg.plafonds);
+  const PLAFONDS = Object.assign({ 1: { commande: 500000, mois: 1000000 }, 2: { commande: 2000000, mois: 6000000 }, 3: { commande: 5000000, mois: 15000000 } }, cfg.plafonds);
   const VERSEMENTS = Object.assign({ 1: 0, 2: 5000000, 3: 25000000 }, cfg.versements);
   const PROFIL = { menagere: 'menage', boutique: 'boutiquier', grossiste: 'grossiste', preparateur: 'preparateur', livreur: 'livreur' };
   const NIVEAU = { 1: 'Téléphone vérifié', 2: 'Identité vérifiée', 3: 'Entreprise vérifiée' };
