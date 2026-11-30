@@ -21,14 +21,19 @@ function enqueue(payload) {
   return id;
 }
 let running = false;
+/* M5 : jamais de signature avec le secret du serveur. Sans APP_WEBHOOK_SECRET dédié (≥ 32 caractères, différent de
+   SERVER_SECRET), rien n'est envoyé : les décisions restent en file et partiront une fois le secret configuré. */
+const secretOk = () => cfg.APP_WEBHOOK_SECRET.length >= 32 && cfg.APP_WEBHOOK_SECRET !== cfg.SERVER_SECRET;
+let warned = false;
 async function deliver() {
   if (running || !cfg.APP_WEBHOOK_URL) return;
+  if (!secretOk()) { if (!warned) { warned = true; console.error('[webhooks] APP_WEBHOOK_SECRET absent, trop court (< 32) ou égal à SERVER_SECRET : webhooks sortants suspendus (décisions conservées en file).'); } return; }
   running = true;
   try {
     for (const w of all('SELECT * FROM sortie_webhooks WHERE livre_at IS NULL AND tentatives < 12 AND prochain_at <= ? ORDER BY prochain_at LIMIT 20', Date.now())) {
       const body = w.payload;
       try {
-        const r = await fetch(cfg.APP_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MP-Signature': signBody(cfg.APP_WEBHOOK_SECRET || cfg.SERVER_SECRET, body), 'X-MP-Delivery': w.id }, body, signal: AbortSignal.timeout(10000) });
+        const r = await fetch(cfg.APP_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MP-Signature': signBody(cfg.APP_WEBHOOK_SECRET, body), 'X-MP-Delivery': w.id }, body, signal: AbortSignal.timeout(10000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         run('UPDATE sortie_webhooks SET livre_at = ?, tentatives = tentatives + 1, derniere_erreur = NULL WHERE id = ?', Date.now(), w.id);
       } catch (e) {
@@ -41,4 +46,4 @@ async function deliver() {
 setInterval(deliver, 5000).unref();
 const pending = () => all('SELECT id, tentatives, prochain_at, derniere_erreur FROM sortie_webhooks WHERE livre_at IS NULL ORDER BY prochain_at LIMIT 100');
 
-module.exports = { verifyIncoming, enqueue, deliver, pending };
+module.exports = { verifyIncoming, enqueue, deliver, pending, secretOk };

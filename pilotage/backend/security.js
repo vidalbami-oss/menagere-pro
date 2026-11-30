@@ -9,13 +9,18 @@ function hashPassword(pw) {
   const key = crypto.scryptSync(pw, salt, 64, { N: 16384, r: 8, p: 1 });
   return `scrypt$${salt.toString('base64')}$${key.toString('base64')}`;
 }
+// empreinte factice : un e-mail inconnu coûte le même calcul scrypt qu'un vrai compte (le temps de réponse ne révèle rien)
+let DUMMY_HASH = null; // calculée une fois au chargement du module (ci-dessous)
 function checkPassword(pw, stored) {
+  if (!stored) { checkPassword(pw, DUMMY_HASH); return false; }
   const [alg, s, k] = String(stored || '').split('$');
   if (alg !== 'scrypt') return false;
   const key = crypto.scryptSync(String(pw), Buffer.from(s, 'base64'), 64, { N: 16384, r: 8, p: 1 });
   const ref = Buffer.from(k, 'base64');
   return ref.length === key.length && crypto.timingSafeEqual(ref, key);
 }
+
+DUMMY_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
 
 /* ---------- Sessions (jeton porteur) ---------- */
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
@@ -31,8 +36,16 @@ function sessionFrom(req) {
   if (!token) return null;
   const s = get('SELECT s.*, o.* FROM sessions s JOIN operateurs o ON o.id = s.operateur_id WHERE s.token_hash = ?', sha(token));
   if (!s || s.expires_at < Date.now() || !s.actif) return null;
+  // empreinte changée d'un coup (autre adresse IP ET autre navigateur) : jeton probablement volé, session révoquée
+  const ua = String(req.headers['user-agent'] || '').slice(0, 160);
+  if (s.ip && s.ua && s.ip !== ip(req) && s.ua !== ua) {
+    run('DELETE FROM sessions WHERE token_hash = ?', sha(token));
+    req.mpRevoked = { operateur: s.operateur_id, ip: s.ip, ua: s.ua };
+    return null;
+  }
   return publicOp(s);
 }
+const revokeAll = (opId) => run('DELETE FROM sessions WHERE operateur_id = ?', opId);
 function endSession(req) { const h = req.headers.authorization || ''; if (h.startsWith('Bearer ')) run('DELETE FROM sessions WHERE token_hash = ?', sha(h.slice(7))); }
 setInterval(() => run('DELETE FROM sessions WHERE expires_at < ?', Date.now()), 3600e3).unref();
 
@@ -104,7 +117,15 @@ function rateLimit(key, max, perMs) {
   return b.n <= max;
 }
 setInterval(() => { const now = Date.now(); for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k); }, 60e3).unref();
-const ip = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+/* Adresse IP du client. X-Forwarded-For est ignoré sauf derrière TRUST_PROXY proxys de confiance : on lit alors
+   l'adresse ajoutée par le proxy le plus proche (en partant de la droite), jamais celle choisie par le client. */
+const norm = (a) => String(a || '').trim().replace(/^::ffff:/, '');
+function ip(req) {
+  const remote = norm(req.socket && req.socket.remoteAddress);
+  if (!cfg.TRUST_PROXY) return remote;
+  const chain = String(req.headers['x-forwarded-for'] || '').split(',').map(norm).filter(Boolean).concat(remote);
+  return chain[Math.max(0, chain.length - 1 - cfg.TRUST_PROXY)] || remote;
+}
 
 /* ---------- Premier démarrage : opérateurs ---------- */
 function bootstrapOperators() {
@@ -126,4 +147,4 @@ function bootstrapOperators() {
   return created;
 }
 
-module.exports = { hashPassword, checkPassword, createSession, sessionFrom, endSession, streamTicket, checkTicket, ROLES, ROLE_LABEL, can, inScope, publicOp, hmac, safeEq, signBody, verifyBody, signedFileUrl, checkFileSig, rateLimit, ip, bootstrapOperators };
+module.exports = { hashPassword, checkPassword, createSession, sessionFrom, endSession, revokeAll, streamTicket, checkTicket, ROLES, ROLE_LABEL, can, inScope, publicOp, hmac, safeEq, signBody, verifyBody, signedFileUrl, checkFileSig, rateLimit, ip, bootstrapOperators };

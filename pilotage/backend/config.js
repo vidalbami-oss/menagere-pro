@@ -22,8 +22,15 @@ function serverSecret() {
   try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; }
 }
 
+const NODE_ENV = env('NODE_ENV', 'development');
+const PROD = NODE_ENV === 'production';
+const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
+// CORS : « * » seulement en développement ; en production, liste explicite d'origines (vide = même origine seulement)
+const corsOrigins = list(env('CORS_ORIGINS', PROD ? '' : '*'));
+if (PROD && corsOrigins.includes('*')) { console.error('[config] CORS_ORIGINS=* refusé en production : indique les origines exactes (ex. https://menagere-pro.vercel.app).'); process.exit(1); }
+
 module.exports = {
-  ROOT, DATA,
+  ROOT, DATA, PROD,
   PORT: +env('PORT', 5180),
   HOST: env('HOST', '0.0.0.0'),
   DB_PATH: path.resolve(DATA, env('DB_FILE', 'hq.sqlite')),
@@ -35,13 +42,30 @@ module.exports = {
   WEBHOOK_SECRET: env('WEBHOOK_SECRET', ''),              // HMAC des webhooks entrants (back-end de l'app → HQ)
   APP_WEBHOOK_URL: env('APP_WEBHOOK_URL', ''),            // webhook sortant : décisions HQ → back-end de l'app
   APP_WEBHOOK_SECRET: env('APP_WEBHOOK_SECRET', ''),      // HMAC du webhook sortant
-  CORS_ORIGINS: env('CORS_ORIGINS', '*').split(',').map((s) => s.trim()),
+  CORS_ORIGINS: corsOrigins,
+  // pièces téléversées : quotas (Mo) et purge des fichiers jamais rattachés à un dossier
+  UPLOAD_MAX_IMAGE_MB: +env('UPLOAD_MAX_IMAGE_MB', 15),
+  UPLOAD_MAX_PDF_MB: +env('UPLOAD_MAX_PDF_MB', 15),
+  UPLOAD_QUOTA_MB: +env('UPLOAD_QUOTA_MB', 5000),           // espace total occupé par les pièces
+  UPLOAD_IP_DAILY_MB: +env('UPLOAD_IP_DAILY_MB', 500),      // volume par adresse IP et par 24 h
+  UPLOAD_ORPHAN_H: +env('UPLOAD_ORPHAN_H', 24),             // pièce non rattachée supprimée après n heures
+  // bouclier : adresse IP réelle, blocages, bannissements, alertes
+  TRUST_PROXY: Math.max(0, +env('TRUST_PROXY', 0) || 0),    // nombre de proxys de confiance devant le HQ (0 = X-Forwarded-For ignoré)
+  LOGIN_MAX_FAILS: +env('LOGIN_MAX_FAILS', 5),              // échecs avant blocage (par IP et par compte)
+  LOCK_MINUTES: +env('LOCK_MINUTES', 15),                   // durée du blocage après trop d'échecs
+  BAN_STRIKES: +env('BAN_STRIKES', 3),                      // alertes critiques en 10 min avant bannissement
+  BAN_MINUTES: +env('BAN_MINUTES', 60),
+  API_RATE_PER_MIN: +env('API_RATE_PER_MIN', 600),          // plafond global par IP sur /api/
+  SECURITY_ALLOWLIST: list(env('SECURITY_ALLOWLIST', '')),  // IP jamais bannies (réseau de l'équipe)
+  SECURITY_ALERT_WEBHOOK_URL: env('SECURITY_ALERT_WEBHOOK_URL', ''),       // Slack, Discord ou webhook personnalisé
+  SECURITY_ALERT_WEBHOOK_SECRET: env('SECURITY_ALERT_WEBHOOK_SECRET', ''), // facultatif : signe l'alerte (X-MP-Signature)
+  SECURITY_ALERT_MIN: env('SECURITY_ALERT_MIN', 'avertissement'),         // gravité minimale envoyée au webhook
   // opérateurs
   TOKEN_TTL_H: +env('TOKEN_TTL_H', 12),
   ADMIN_EMAIL: env('ADMIN_EMAIL', 'admin@menagerepro.ci'),
   ADMIN_PASSWORD: env('ADMIN_PASSWORD', ''),             // vide : un mot de passe est généré au premier démarrage
   DEMO_OPERATORS: env('DEMO_OPERATORS', '1') === '1',     // crée 4 opérateurs de démonstration au premier démarrage
-  NODE_ENV: env('NODE_ENV', 'development'),
+  NODE_ENV,
   // conformité : seuils de surveillance anti-blanchiment (francs CFA) et plafonds par niveau KYC
   AML: {
     SEUIL_COMMANDE: +env('AML_SEUIL_COMMANDE', 2000000),      // R1 : une opération au-dessus du seuil

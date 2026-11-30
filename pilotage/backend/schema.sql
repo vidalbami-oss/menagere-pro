@@ -321,3 +321,27 @@ CREATE TABLE IF NOT EXISTS aml_declarations (
 );
 CREATE TRIGGER IF NOT EXISTS decl_no_update BEFORE UPDATE ON aml_declarations BEGIN SELECT RAISE(ABORT, 'déclaration non modifiable'); END;
 CREATE TRIGGER IF NOT EXISTS decl_no_delete BEFORE DELETE ON aml_declarations BEGIN SELECT RAISE(ABORT, 'déclaration non supprimable'); END;
+
+-- Sécurité active (bouclier) : journal immuable des incidents et liste noire dynamique
+CREATE TABLE IF NOT EXISTS security_logs (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  at       INTEGER NOT NULL,
+  severite TEXT NOT NULL CHECK (severite IN ('info', 'avertissement', 'critique')),
+  type     TEXT NOT NULL,                     -- brute_force, injection, scan, ban, signature_webhook…
+  ip       TEXT,
+  user_id  TEXT,                              -- opérateur ou compte visé (e-mail haché pour les échecs de connexion)
+  route    TEXT,
+  payload  TEXT,                              -- extrait bloqué, tronqué, mots de passe masqués
+  action   TEXT NOT NULL                      -- bloqué, compte verrouillé, IP bannie, session révoquée…
+);
+CREATE INDEX IF NOT EXISTS security_logs_at ON security_logs (at);
+CREATE INDEX IF NOT EXISTS security_logs_ip ON security_logs (ip, at);
+CREATE TRIGGER IF NOT EXISTS security_logs_no_update BEFORE UPDATE ON security_logs BEGIN SELECT RAISE(ABORT, 'journal de sécurité non modifiable'); END;
+CREATE TRIGGER IF NOT EXISTS security_logs_no_delete BEFORE DELETE ON security_logs WHEN old.at > (unixepoch() - 180 * 86400) * 1000 BEGIN SELECT RAISE(ABORT, 'journal de sécurité non supprimable avant 180 jours'); END;
+CREATE TABLE IF NOT EXISTS security_bans (
+  cle        TEXT PRIMARY KEY,                -- « ip:<adresse> » ou « op:<identifiant> »
+  raison     TEXT NOT NULL,
+  jusqua     INTEGER NOT NULL,                -- horodatage de fin (ms)
+  created_at INTEGER NOT NULL,
+  par        TEXT NOT NULL DEFAULT 'automatique'
+);

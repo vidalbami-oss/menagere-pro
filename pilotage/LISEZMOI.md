@@ -87,10 +87,21 @@ node server.js
 - Une clé présente dans l'APK n'est pas un secret. En production, faire passer les événements par le back-end de l'app, en webhook signé (`WEBHOOK_SECRET`).
 
 **Fichiers**
-- Types autorisés : jpeg, png, webp, heic, pdf, mp4, mov, webm. Taille limitée par `MAX_UPLOAD_MB`, empreinte SHA-256 enregistrée.
+- Types autorisés : jpeg, png, webp, heic, pdf, mp4, mov, webm. Taille par type (`UPLOAD_MAX_IMAGE_MB`, `UPLOAD_MAX_PDF_MB`, `MAX_UPLOAD_MB` pour la vidéo), empreinte SHA-256 enregistrée.
+- Quotas : espace total `UPLOAD_QUOTA_MB` (507 au-delà), volume par IP sur 24 h `UPLOAD_IP_DAILY_MB` (429). Les pièces jamais rattachées à un dossier sont supprimées après `UPLOAD_ORPHAN_H` heures (au démarrage puis toutes les heures).
 - Lecture par liens signés et expirants (`/api/files/<id>?exp=&sig=`, 6 h), avec prise en charge de `Range` pour la vidéo.
 
-**En-têtes HTTP** : `Content-Security-Policy` (`self`), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, et CORS piloté par `CORS_ORIGINS`.
+**En-têtes HTTP** : `Content-Security-Policy` (`self`), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, HSTS en production, et CORS piloté par `CORS_ORIGINS` (`*` refusé en production).
+
+**Bouclier (blocage automatique et alertes)** — `backend/shield.js`, `backend/alerts.js`
+- Adresse IP : `X-Forwarded-For` ignoré, sauf derrière `TRUST_PROXY` proxys de confiance.
+- Verrouillage `LOCK_MINUTES` après `LOGIN_MAX_FAILS` échecs : connexion (par IP **et** par compte, même réponse que l'e-mail existe ou non, scrypt factice pour les e-mails inconnus), clé application, ticket de flux, lien de fichier signé.
+- Requêtes suspectes bloquées avant la logique métier : scan (`.env`, `wp-admin`, `.git`, `*.php`…), injection SQL, XSS, remontée de dossiers, commandes système, dans l'adresse, les en-têtes et les corps JSON. Un événement de l'app piégé est refusé seul (sans bannissement : les IP mobiles sont partagées).
+- Bannissement : `BAN_STRIKES` alertes critiques en 10 min → IP bannie `BAN_MINUTES` (403 partout, gardé en base dans `security_bans`, survit au redémarrage). `SECURITY_ALLOWLIST` n'est jamais banni.
+- Opérateur : 5 refus d'accès en 10 min → sessions révoquées et compte suspendu `LOCK_MINUTES` ; jeton réutilisé avec une autre IP **et** un autre navigateur → session révoquée.
+- Débit : `API_RATE_PER_MIN` par IP sur `/api/`, plus des limites par route (connexion, événements, téléversements).
+- Alertes : chaque incident va dans `security_logs` (ajout seul), dans la console (`[SECURITY_ALERT] {json}`), vers `SECURITY_ALERT_WEBHOOK_URL` (Slack `text`, Discord `content`, ou `alert` structuré ; signé `X-MP-Signature` si `SECURITY_ALERT_WEBHOOK_SECRET`), et en direct aux superviseurs (canal `securite`).
+- Supervision : `GET /api/security` (incidents et bannissements), `POST /api/security/unban { cle: "ip:…" | "op:…", motif }` (inscrit au journal d'audit).
 
 ## Données
 
@@ -157,7 +168,9 @@ curl -X POST http://localhost:5180/api/decisions -H "Authorization: Bearer $TOKE
 
 ## Variables d'environnement
 
-Voir `.env.example` : `PORT`, `DATA_DIR`, `DB_FILE`, `MAX_UPLOAD_MB`, `SERVER_SECRET`, `CORS_ORIGINS`, `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_URL`, `APP_WEBHOOK_SECRET`, `TOKEN_TTL_H`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_OPERATORS`.
+Voir `.env.example` : `PORT`, `DATA_DIR`, `DB_FILE`, `MAX_UPLOAD_MB`, `SERVER_SECRET`, `CORS_ORIGINS`, `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_URL`, `APP_WEBHOOK_SECRET`, `TOKEN_TTL_H`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_OPERATORS`, quotas de pièces (`UPLOAD_*`) et bouclier (`TRUST_PROXY`, `LOGIN_MAX_FAILS`, `LOCK_MINUTES`, `BAN_STRIKES`, `BAN_MINUTES`, `API_RATE_PER_MIN`, `SECURITY_ALLOWLIST`, `SECURITY_ALERT_WEBHOOK_URL`, `SECURITY_ALERT_WEBHOOK_SECRET`, `SECURITY_ALERT_MIN`).
+
+En production (`NODE_ENV=production`), le serveur refuse de démarrer avec `CORS_ORIGINS=*`, avec la clé `APP_KEY` par défaut, ou avec `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file).
 
 Côté application, `menagere-pro/js/config.js` contient :
 - `pilotage.endpoint` : adresse de HQ, automatique en local ;
@@ -167,7 +180,7 @@ Côté application, `menagere-pro/js/config.js` contient :
 
 1. Héberger derrière HTTPS : reverse proxy avec en-têtes SSE non mis en mémoire tampon (`X-Accel-Buffering: no` est déjà envoyé) et WebSocket autorisé.
 2. Réserver l'accès HQ au réseau de l'équipe (VPN ou liste d'adresses IP), avec `CORS_ORIGINS` limité aux deux domaines.
-3. Définir `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_SECRET` et `ADMIN_PASSWORD` ; `DEMO_OPERATORS=0`.
+3. Définir `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_SECRET` et `ADMIN_PASSWORD` ; `DEMO_OPERATORS=0` ; `TRUST_PROXY` (nombre de proxys) et `SECURITY_ALERT_WEBHOOK_URL`.
 4. Sauvegarder `DATA_DIR` (base et pièces). Une instance suffit : SQLite en WAL et la diffusion en mémoire supposent un seul processus.
 
 **Passage à PostgreSQL ou Supabase** (plusieurs instances, volume élevé)
