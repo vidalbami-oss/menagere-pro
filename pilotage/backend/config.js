@@ -22,8 +22,11 @@ function serverSecret() {
   try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s, { mode: 0o600 }); return s; }
 }
 
-const NODE_ENV = env('NODE_ENV', 'development');
-const PROD = NODE_ENV === 'production';
+// Production par défaut : un serveur lancé sans configuration est traité comme un serveur de production
+// (il refuse alors de démarrer sans vraie APP_KEY). Développement seulement si demandé : NODE_ENV=development|test
+// ou « node server.js --dev ».
+const NODE_ENV = env('NODE_ENV', process.argv.includes('--dev') ? 'development' : 'production');
+const PROD = !['development', 'test'].includes(NODE_ENV);
 const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
 // CORS : « * » seulement en développement ; en production, liste explicite d'origines (vide = même origine seulement)
 const corsOrigins = list(env('CORS_ORIGINS', PROD ? '' : '*'));
@@ -38,7 +41,7 @@ module.exports = {
   MAX_UPLOAD_MB: +env('MAX_UPLOAD_MB', 60),
   SERVER_SECRET: serverSecret(),
   // canal application
-  APP_KEY: env('APP_KEY', 'dev-app-key'),                 // clé envoyée par l'app (X-App-Key) — à changer en production
+  APP_KEY: env('APP_KEY', PROD ? '' : 'dev-app-key'),     // clé envoyée par l'app (X-App-Key) : obligatoire en production, « dev-app-key » en développement seulement
   WEBHOOK_SECRET: env('WEBHOOK_SECRET', ''),              // HMAC des webhooks entrants (back-end de l'app → HQ)
   APP_WEBHOOK_URL: env('APP_WEBHOOK_URL', ''),            // webhook sortant : décisions HQ → back-end de l'app
   APP_WEBHOOK_SECRET: env('APP_WEBHOOK_SECRET', ''),      // HMAC du webhook sortant
@@ -64,7 +67,7 @@ module.exports = {
   TOKEN_TTL_H: +env('TOKEN_TTL_H', 12),
   ADMIN_EMAIL: env('ADMIN_EMAIL', 'admin@menagerepro.ci'),
   ADMIN_PASSWORD: env('ADMIN_PASSWORD', ''),             // vide : un mot de passe est généré au premier démarrage
-  DEMO_OPERATORS: env('DEMO_OPERATORS', '1') === '1',     // crée 4 opérateurs de démonstration au premier démarrage
+  DEMO_OPERATORS: env('DEMO_OPERATORS', PROD ? '0' : '1') === '1', // opérateurs de démonstration : jamais par défaut en production
   NODE_ENV,
   // conformité : seuils de surveillance anti-blanchiment (francs CFA) et plafonds par niveau KYC
   AML: {

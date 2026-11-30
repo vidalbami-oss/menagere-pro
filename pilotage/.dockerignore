@@ -1,0 +1,10 @@
+# jamais dans l'image : secrets, données, fichiers locaux
+.env
+.env.*
+!.env.example
+data/
+backend/data/
+*.sqlite
+*.log
+Dockerfile
+.dockerignore

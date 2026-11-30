@@ -16,7 +16,7 @@
     {
       "name": "pilotage",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["pilotage/server.js"],
+      "runtimeArgs": ["pilotage/server.js", "--dev"],
       "port": 5180
     },
     {

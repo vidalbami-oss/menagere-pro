@@ -7,7 +7,7 @@ La conformité est décrite dans [KYC-AML.md](KYC-AML.md) : vérification d'iden
 ## Lancer
 
 ```
-node server.js
+node server.js --dev
 ```
 
 - **Prérequis** : Node 22.5 ou plus récent (Node 24 recommandé). Aucune dépendance npm : SQLite est intégré à Node (`node:sqlite`).
@@ -170,7 +170,7 @@ curl -X POST http://localhost:5180/api/decisions -H "Authorization: Bearer $TOKE
 
 Voir `.env.example` : `PORT`, `DATA_DIR`, `DB_FILE`, `MAX_UPLOAD_MB`, `SERVER_SECRET`, `CORS_ORIGINS`, `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_URL`, `APP_WEBHOOK_SECRET`, `TOKEN_TTL_H`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_OPERATORS`, quotas de pièces (`UPLOAD_*`) et bouclier (`TRUST_PROXY`, `LOGIN_MAX_FAILS`, `LOCK_MINUTES`, `BAN_STRIKES`, `BAN_MINUTES`, `API_RATE_PER_MIN`, `SECURITY_ALLOWLIST`, `SECURITY_ALERT_WEBHOOK_URL`, `SECURITY_ALERT_WEBHOOK_SECRET`, `SECURITY_ALERT_MIN`).
 
-En production (`NODE_ENV=production`), le serveur refuse de démarrer avec `CORS_ORIGINS=*`, avec la clé `APP_KEY` par défaut, ou avec `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file).
+Le serveur est en mode production par défaut : sans `NODE_ENV=development` (ou `node server.js --dev`), il refuse de démarrer sans vraie `APP_KEY`. En local : `node server.js --dev` (clé `dev-app-key`, opérateurs de démonstration). En production, le serveur refuse aussi de démarrer avec `CORS_ORIGINS=*`, avec la clé `APP_KEY` par défaut, ou avec `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file).
 
 Côté application, `menagere-pro/js/config.js` contient :
 - `pilotage.endpoint` : adresse de HQ, automatique en local ;

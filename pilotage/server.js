@@ -84,7 +84,11 @@ function ingest(list, source, ctx = {}) {
 /* ---------- Routes ---------- */
 async function api(req, res, url, ctx) {
   const p = url.pathname, m = req.method, ip = ctx.ip;
-  if (p === '/api/health') return send(res, 200, { ok: true, uptime: Math.round(process.uptime()), events: get('SELECT COUNT(*) AS n FROM events').n, presence: rt.presence(), webhooksEnAttente: webhooks.pending().length });
+  // santé : simple « ok » pour tout le monde (sondes d'hébergement) ; compteurs internes réservés aux opérateurs connectés
+  if (p === '/api/health') {
+    if (!sec.sessionFrom(req)) return send(res, 200, { ok: true });
+    return send(res, 200, { ok: true, uptime: Math.round(process.uptime()), events: get('SELECT COUNT(*) AS n FROM events').n, presence: rt.presence(), webhooksEnAttente: webhooks.pending().length });
+  }
 
   /* --- canal application --- */
   if (p === '/api/events' && m === 'POST') {
@@ -290,7 +294,7 @@ process.on('unhandledRejection', (e) => console.error('[promesse non gérée]', 
 /* Démarrage en production : configuration dangereuse refusée (C1, M5). */
 if (cfg.PROD) {
   const errs = [];
-  if (!cfg.APP_KEY || cfg.APP_KEY === 'dev-app-key' || /^change-moi/.test(cfg.APP_KEY)) errs.push('APP_KEY par défaut');
+  if (!cfg.APP_KEY || cfg.APP_KEY === 'dev-app-key' || /^change-moi/.test(cfg.APP_KEY)) errs.push('APP_KEY absente ou par défaut (en local : node server.js --dev)');
   if (cfg.APP_WEBHOOK_URL && !webhooks.secretOk()) errs.push('APP_WEBHOOK_URL sans APP_WEBHOOK_SECRET dédié (32 caractères minimum, différent de SERVER_SECRET)');
   if (errs.length) { console.error('Démarrage refusé en production : ' + errs.join(' ; ') + '. Voir .env.example.'); process.exit(1); }
   if (!cfg.SECURITY_ALERT_WEBHOOK_URL) console.warn('⚠ SECURITY_ALERT_WEBHOOK_URL vide : les alertes de sécurité ne partent que dans la console et security_logs.');
