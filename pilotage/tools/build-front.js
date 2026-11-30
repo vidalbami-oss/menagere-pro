@@ -27,7 +27,10 @@ let cfg = fs.readFileSync(cfgFile, 'utf8');
 const before = cfg;
 cfg = cfg.replace(/relay: [^\n]*,/, `relay: ${api ? JSON.stringify(api) : 'null'}, // fixé par tools/build-front.js (HQ_API_URL)`);
 if (cfg === before) { console.error('js/config.js : ligne « relay » introuvable'); process.exit(1); }
+// version publiée : jamais de données fictives (pas de simulation, pas de mode démo de repli)
+cfg = cfg.replace(/simulation: true,/, 'simulation: false,').replace(/allowDemo: true,/, 'allowDemo: false,');
+if (!/allowDemo: false,/.test(cfg)) { console.error('js/config.js : allowDemo introuvable'); process.exit(1); }
 fs.writeFileSync(cfgFile, cfg);
 
 let n = 0; (function count(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? count(path.join(d, e.name)) : n++; })(OUT);
-console.log(`public-hq/ : ${n} fichiers · serveur : ${api || 'aucun (mode démonstration)'}`);
+console.log(`public-hq/ : ${n} fichiers · serveur : ${api || 'aucun (écran « serveur indisponible », aucune donnée fictive)'}`);

@@ -69,6 +69,45 @@
   const match = (...xs) => !query || xs.join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(query);
   const MODE_ICON = { write: '✎', photo: '◉', scan: '⌗', voice: '◖' };
   const modeChip = (m) => m ? `<span class="pl-mode m-${m}">${MODE_ICON[m] || ''} ${PL.MODE[m] || m}</span>` : '<span class="pl-muted">—</span>';
+  /* ---------- États : chargement, erreur ---------- */
+  const skeletonHtml = () => `<div class="pl-head"><h1>Chargement…</h1><p>Lecture des données du serveur HQ.</p></div>
+    <div class="pl-kpis" aria-busy="true">${'<div class="pl-kpi pl-skel"><span></span><b></b><small></small></div>'.repeat(6)}</div>
+    <section class="pl-card pl-skel-card" aria-hidden="true"><span></span><span></span><span></span><span></span></section>`;
+  const errorHtml = (msg, inline) => `<div class="pl-error${inline ? ' inline' : ''}" role="alert"><b>${inline ? 'Données peut-être incomplètes' : 'Données indisponibles'}</b><span>${esc(msg)}</span><button class="pl-btn sm" data-retry>Réessayer</button></div>`;
+  /* ---------- Export CSV de chaque tableau (données affichées, filtres compris) ---------- */
+  function addCsvButtons(root) {
+    root.querySelectorAll('.pl-card').forEach((card) => {
+      if (!card.querySelector('.pl-table') || card.querySelector('[data-csv]')) return;
+      const head = card.querySelector('.pl-card-head') || card;
+      head.insertAdjacentHTML('beforeend', '<button class="pl-mini" data-csv aria-label="Exporter ce tableau en CSV">⤓ CSV</button>');
+    });
+  }
+  function exportCsv(card) {
+    const t = card.querySelector('.pl-table'); if (!t) return;
+    const cell = (c) => '"' + c.textContent.replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"';
+    const rows = [...t.querySelectorAll('tr')].map((tr) => [...tr.children].filter((c) => !c.querySelector('button')).map(cell).join(';'));
+    const name = ((card.querySelector('h2') || {}).textContent || 'export').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = `menagere-pro-${name}-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`${rows.length - 1} ligne${rows.length > 2 ? 's' : ''} exportée${rows.length > 2 ? 's' : ''}`, 'ok');
+  }
+  PL.exportCsv = exportCsv;
+  /* ---------- Graphique : commandes et volume des 7 derniers jours (données du serveur) ---------- */
+  const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  function weekChart(list) {
+    const d0 = dayStart(Date.now()), days = [...Array(7)].map((_, i) => d0 - (6 - i) * 86400000);
+    const data = days.map((d) => { const o = list.filter((x) => x.at >= d && x.at < d + 86400000); return { d, n: o.length, v: o.reduce((s, x) => s + (x.montant || 0), 0) }; });
+    const max = Math.max(1, ...data.map((x) => x.v)), total = data.reduce((s, x) => s + x.n, 0);
+    if (!total) return '<p class="pl-empty">Aucune commande sur les 7 derniers jours.</p>';
+    const W = 560, H = 140, bw = 52, gap = (W - 7 * bw) / 6;
+    return `<svg class="pl-chart" viewBox="0 0 ${W} ${H + 34}" role="img" aria-label="Volume des commandes par jour sur 7 jours">${data.map((x, i) => {
+      const h = Math.round((x.v / max) * H), xx = Math.round(i * (bw + gap));
+      const lab = new Date(x.d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
+      return `<g><title>${lab} : ${x.n} commande${x.n > 1 ? 's' : ''}, ${F(x.v)}</title><rect x="${xx}" y="${H - h}" width="${bw}" height="${Math.max(h, x.v ? 2 : 0)}" rx="6" class="${i === 6 ? 'today' : ''}"></rect><text x="${xx + bw / 2}" y="${H + 14}" text-anchor="middle">${lab}</text><text x="${xx + bw / 2}" y="${H + 29}" text-anchor="middle" class="n">${x.n}</text></g>`;
+    }).join('')}</svg>`;
+  }
+
   function table(cols, rows, empty = 'Rien à afficher.') {
     if (!rows.length) return `<p class="pl-empty">${query ? `Aucun résultat pour « ${esc(query)} ».` : empty}</p>`;
     return `<div class="pl-table-wrap"><table class="pl-table"><thead><tr>${cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
@@ -93,14 +132,14 @@
   V.overview = () => {
     const c = db().commandes, act = c.filter((o) => o.statut !== 'livree');
     const pend = pending().sort((a, b) => a.at - b.at);
-    const today = Date.now() - 86400000;
+    const today = dayStart(Date.now()), cToday = c.filter((o) => o.at >= today);
     return `<div class="pl-head"><h1>Tour de contrôle</h1><p>Tout ce qui se passe dans l’application, en direct.</p></div>
       <div class="pl-kpis">
-        ${kpi('Commandes actives', act.length, `${c.filter((o) => o.statut === 'livree').length} livrées aujourd’hui`)}
+        ${kpi('Commandes actives', act.length, `${cToday.filter((o) => o.statut === 'livree').length} livrées aujourd’hui`)}
         ${kpi('Dossiers à valider', pend.length, `${pend.filter((d) => Date.now() - d.at > 3600000).length} depuis plus d’1 h`, pend.length ? 'warn' : '')}
         ${kpi('Articles finis', db().ruptures.filter((r) => r.at > today).length, `${db().ruptures.reduce((s, r) => s + r.acceptes, 0)} remplacements acceptés`, 'alert', '#/grossistes')}
         ${kpi('Livreurs en course', new Set(c.filter((o) => ['en_route', 'arrive'].includes(o.statut)).map((o) => o.livreur)).size, `${c.filter((o) => o.statut === 'prete').length} colis prêts au retrait`, '', '#/livreurs')}
-        ${kpi('Volume du jour', F(c.reduce((s, o) => s + o.montant, 0)), `${c.length} commandes`)}
+        ${kpi('Volume du jour', F(cToday.reduce((s, o) => s + (o.montant || 0), 0)), `${cToday.length} commande${cToday.length > 1 ? 's' : ''} aujourd’hui`)}
         ${kpi('Appareils connectés', PL.link.status === 'live' ? PL.link.app : '—', PL.link.status === 'live' ? `temps réel · ${PL.link.transport.toUpperCase()}` : 'relais non connecté')}
       </div>
       <div class="pl-grid2">
@@ -112,6 +151,7 @@
         <section class="pl-card"><div class="pl-card-head"><h2>File des validations</h2><span class="pl-muted">${pend.length} en attente</span></div>
           ${pend.length ? `<ul class="pl-queue">${pend.slice(0, 8).map((d) => `<li><span class="pl-badge p-${d.profil}">${RL[d.profil]}</span><div><b>${esc(d.nom)}</b><small>${esc(d.commune || '')} · ${ago(d.at)}${d.statut === 'pieces' ? ' · pièce demandée' : ''}</small></div>${d.profil === 'grossiste' ? rcBadge(d) : ''}<button class="pl-btn sm" data-open="${d.id}">Examiner</button></li>`).join('')}</ul>` : '<p class="pl-empty">Aucun dossier en attente. 🎉</p>'}</section>
       </div>
+      <section class="pl-card"><div class="pl-card-head"><h2>Commandes · 7 derniers jours</h2><span class="pl-muted">${F(c.filter((o) => o.at >= today - 6 * 86400000).reduce((s, o) => s + (o.montant || 0), 0))}</span></div>${weekChart(c)}</section>
       ${accusesHtml()}
       <section class="pl-card"><div class="pl-card-head"><h2>Commandes actives</h2></div>${ordersTable(act)}</section>`;
   };
@@ -519,7 +559,10 @@
     const main = $('.pl-view'); if (!main) return; // écran de connexion affiché
     const y = main.scrollTop;
     const focusSel = document.activeElement && document.activeElement.closest('.pl-view') && document.activeElement.matches('[data-type],[data-mode-f],[data-tab],select') ? document.activeElement.outerHTML.match(/data-(type|mode-f|tab|rolefilter|audit-op)="?([^"\s>]*)/) : null;
-    main.innerHTML = (V[view] || V.overview)();
+    main.innerHTML = backend() && !PL.loaded
+      ? (PL.loadError ? errorHtml('Impossible de charger les données : ' + PL.loadError) : skeletonHtml())
+      : (PL.loadError ? errorHtml('Dernière mise à jour impossible : ' + PL.loadError, true) : '') + (V[view] || V.overview)();
+    addCsvButtons(main);
     if (enter && !reduce()) { main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
     else main.scrollTop = y;
     if (focusSel) { const el = main.querySelector(`[data-${focusSel[1]}${focusSel[2] ? `="${focusSel[2]}"` : ''}]`); if (el) el.focus({ preventScroll: true }); }
@@ -607,7 +650,7 @@
         <label><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>
         <p class="pl-login-err" role="alert"></p>
         <button class="pl-btn" type="submit">Se connecter</button>
-        <p class="pl-login-foot">Accès réservé à l’équipe. Chaque connexion et chaque décision sont tracées.<br><a href="?demo=1">Ouvrir le mode démo (données simulées)</a></p>
+        <p class="pl-login-foot">Accès réservé à l’équipe. Chaque connexion et chaque décision sont tracées.${(window.PILOTAGE_CONFIG || {}).allowDemo === false ? '' : '<br><a href="?demo=1">Ouvrir le mode démo (données simulées)</a>'}</p>
       </form></main>`;
     const f = document.querySelector('.pl-login-card');
     f.addEventListener('submit', async (e) => {
@@ -629,5 +672,12 @@
   PL.on('need-login', loginScreen);
   PL.on('me', () => setTimeout(start));
   PL.on('mode', (m) => { PL.demoWhy = m.why; start(); });
+  PL.on('offline', ({ why }) => { document.body.innerHTML = `<main class="pl-login"><div class="pl-login-card"><img src="assets/logo.svg" alt="Ménagère Pro" class="pl-login-logo"><p class="pl-login-tag">HQ · Pilotage interne</p><h1>Serveur indisponible</h1><p class="pl-login-warn" role="alert">${esc(why)}</p><button class="pl-btn" data-retry>Réessayer</button><p class="pl-login-foot">Aucune donnée n’est affichée tant que le serveur ne répond pas.</p></div></main>`; });
+  PL.on('load-error', () => render());
+  // Réessayer (erreur de chargement ou serveur injoignable) ; export CSV
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-retry]')) { if (PL.mode === 'backend' && PL.me) PL.refresh(); else location.reload(); }
+    const x = e.target.closest('[data-csv]'); if (x) exportCsv(x.closest('.pl-card'));
+  });
   PL.connect();
 })();

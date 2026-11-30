@@ -33,9 +33,12 @@
 
   /* ---------- Démarrage ---------- */
   async function boot() {
-    if (base == null || /[?&]demo=1/.test(location.search)) return demo('Mode démo demandé');
+    if (cfg.allowDemo === false) {
+      // version publiée : aucune donnée fictive, jamais
+      if (base == null) return PL.emit('offline', { why: 'Aucun serveur HQ n’est configuré pour cette interface (HQ_API_URL).' });
+    } else if (base == null || /[?&]demo=1/.test(location.search)) return demo('Mode démo demandé');
     try { const h = await fetch(base + '/api/health', { cache: 'no-store' }); if (!h.ok) throw new Error(h.status); }
-    catch (_) { return demo('Back-end injoignable'); }
+    catch (_) { return cfg.allowDemo === false ? PL.emit('offline', { why: 'Le serveur HQ ne répond pas. Vérifie ta connexion ; si le problème continue, le serveur est peut-être en cours de redémarrage.' }) : demo('Back-end injoignable'); }
     PL.mode = 'backend'; PL.simulate(false);
     PL.loadState({}); // aucune donnée simulée en mode connecté
 
@@ -43,8 +46,10 @@
     const me = await api('/api/me');
     if (!me.ok) return; // need-login déjà émis sur 401
     PL.me = me.body.me; PL.emit('me', PL.me);
+    PL.emit('loading');
     await refresh(); connect();
   }
+  PL.boot = boot;
   function demo(why) {
     PL.mode = 'demo'; state.transport = 'démo'; set('off');
     PL.emit('mode', { mode: 'demo', why });
@@ -54,7 +59,7 @@
     const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok) return r.body.error || 'Connexion impossible';
     token = r.body.token; sessionStorage.setItem(TOKEN, token);
-    PL.me = r.body.me; PL.emit('me', PL.me);
+    PL.me = r.body.me; PL.emit('loading'); PL.emit('me', PL.me);
     await refresh(); connect();
     return null;
   };
@@ -67,7 +72,8 @@
     if (refreshing) return refreshing;
     refreshing = (async () => {
       const r = await api('/api/state');
-      if (r.ok) { seq = Math.max(seq, r.body.seq || 0); PL.loadState(r.body); state.app = (r.body.presence || {}).app || 0; PL.emit('link', state); }
+      if (r.ok) { seq = Math.max(seq, r.body.seq || 0); PL.loadState(r.body); state.app = (r.body.presence || {}).app || 0; PL.loaded = true; PL.loadError = null; PL.emit('link', state); }
+      else if (r.status !== 401) { PL.loadError = (r.body && r.body.error) || `erreur ${r.status}`; PL.emit('load-error', PL.loadError); }
     })().finally(() => { refreshing = null; });
     return refreshing;
   }

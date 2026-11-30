@@ -295,3 +295,17 @@ a.pl-kpi { transition: transform .15s, border-color .15s; } a.pl-kpi:hover { bor
 .pl-alist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .pl-kycline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--fond); border: 1px solid var(--bord); }
 .pl-kycline .pl-mini { margin-left: auto; }
+
+/* États des données : chargement (squelettes), erreur avec « Réessayer », graphique 7 jours */
+.pl-skel span, .pl-skel b, .pl-skel small, .pl-skel-card span { display: block; border-radius: 6px; background: linear-gradient(90deg, #eef2ef 25%, #f8faf8 50%, #eef2ef 75%); background-size: 200% 100%; animation: pl-shimmer 1.2s linear infinite; }
+.pl-skel span { width: 60%; height: 12px; } .pl-skel b { width: 40%; height: 26px; margin: 6px 0; } .pl-skel small { width: 80%; height: 10px; }
+.pl-skel-card { display: grid; gap: 12px; padding: 18px; } .pl-skel-card span { height: 18px; } .pl-skel-card span:nth-child(2n) { width: 70%; }
+@keyframes pl-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .pl-skel span, .pl-skel b, .pl-skel small, .pl-skel-card span { animation: none; } }
+.pl-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: #fdecea; border: 1px solid #f3c2bd; color: var(--rouge); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; }
+.pl-error b { color: var(--rouge); } .pl-error span { color: var(--nuit); flex: 1 1 240px; }
+.pl-error.inline { background: #fff7e6; border-color: #f2d49b; } .pl-error.inline b { color: var(--ambre); }
+.pl-chart { width: 100%; height: auto; display: block; margin-top: 8px; }
+.pl-chart rect { fill: #cfe5d8; } .pl-chart rect.today { fill: var(--vert); }
+.pl-chart g:hover rect { fill: var(--vert-profond); }
+.pl-chart text { font-size: 11px; fill: var(--gris); } .pl-chart text.n { font-weight: 600; fill: var(--nuit); }

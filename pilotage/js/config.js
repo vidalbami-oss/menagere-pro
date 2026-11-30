@@ -12,5 +12,8 @@ window.PILOTAGE_CONFIG = {
   pollMs: 3000,
   token: '',
   simulation: true,
+  // allowDemo : false = jamais de données simulées (version publiée) ; si le serveur est injoignable,
+  // l'interface affiche une erreur avec « Réessayer » au lieu de basculer en démonstration
+  allowDemo: true,
   simulationEveryMs: [4000, 9000],
 };
