@@ -161,6 +161,7 @@
       <button class="tb-btn tb-hide-sm" title="Écran précédent" ${prev ? `data-go="${prev}"` : 'disabled'}>‹</button>
       <button class="tb-btn tb-hide-sm" title="Écran suivant" ${next ? `data-go="${next}"` : 'disabled'}>›</button>
       <span class="tb-spacer"></span>
+      ${isDesk ? '' : `<button class="tb-btn tb-hide-sm" data-frame-toggle aria-pressed="${!!(MP.adaptive && MP.adaptive.framed())}">${MP.adaptive && MP.adaptive.framed() ? 'Plein écran' : 'Cadre téléphone'}</button>`}
       ${isDesk ? `<a class="tb-btn tb-hide-sm" href="#/${spaceId}/${screenId}${mobile ? '' : '?mobile'}">${mobile ? 'Vue web' : 'Vue mobile'}</a>` : ''}
     </div>`;
   }
@@ -298,7 +299,7 @@
   }
 
   function fit() {
-    const d = $('.device'); if (!d || innerWidth <= 520) return;
+    const d = $('.device'); if (!d || innerWidth <= 520 || document.documentElement.classList.contains('mp-wide')) return;
     const avail = innerHeight - parseInt(getComputedStyle(document.documentElement).getPropertyValue('--toolbar-h')) - 32;
     d.style.setProperty('--fit', Math.min(1, avail / 800).toFixed(3));
   }

@@ -1,0 +1,74 @@
+/* Interface adaptable : téléphone, tablette Android, ordinateur (js/adaptive.js pose les classes).
+   html.mp-wide  (≥ 600 px)  : l'application occupe tout l'écran, contenu centré sur une colonne lisible ;
+   html.mp-large (≥ 1024 px) : la barre d'onglets du bas devient un menu latéral, colonne plus large.
+   Espaces Grossiste et Opérations (mise en page bureau) : déjà adaptés, non concernés.
+   Aperçu « cadre téléphone » (démo) : localStorage mp.cadre = '1' (bouton de la barre d'outils démo). */
+
+/* ---------- Plein écran dès la tablette ---------- */
+html.mp-wide .stage:not(.is-desk) { display: block; padding: var(--toolbar-h) 0 0; min-height: 0; }
+html.mp-wide .device {
+  width: 100%; height: calc(100vh - var(--toolbar-h)); height: calc(100dvh - var(--toolbar-h));
+  border-radius: 0; box-shadow: none; zoom: 1 !important;
+}
+/* colonne de contenu centrée : les fonds restent pleine largeur, le texte garde une largeur lisible */
+html.mp-wide { --col: 720px; --pad: max(24px, calc((100% - var(--col)) / 2)); }
+html.mp-large { --col: 880px; }
+html.mp-wide .l-app > header,
+html.mp-wide .l-app > .vt-tabs,
+html.mp-wide .l-app .parcours,
+html.mp-wide .l-app .action,
+html.mp-wide .l-field .corps,
+html.mp-wide .l-field .factions { padding-left: var(--pad); padding-right: var(--pad); }
+html.mp-wide .l-app .parcours { padding-top: 16px; padding-bottom: 40px; gap: 20px; }
+html.mp-wide .l-app .action { border-top: 1px solid var(--bordure); }
+/* les maquettes mobiles fixent souvent 316 / 320 px : on laisse le contenu prendre la colonne */
+html.mp-wide :is(.l-app, .l-field) [style*="width:316px"],
+html.mp-wide :is(.l-app, .l-field) [style*="width:320px"],
+html.mp-wide :is(.l-app, .l-field) [style*="width: 320px"] { width: 100% !important; max-width: 100%; }
+html.mp-wide :is(.parcours, .corps) > * { max-width: 100%; }
+html.mp-wide :is(.parcours, .corps) img[style*="width:100%"], html.mp-wide :is(.parcours, .corps) .card img { object-fit: cover; }
+
+/* barre d'onglets du bas (tablette portrait) : centrée, boutons plus confortables */
+html.mp-wide .bnav { padding-left: var(--pad); padding-right: var(--pad); border-top: 1px solid var(--bordure); }
+html.mp-wide .bnav .tab { min-height: 60px; }
+html.mp-wide .l-field .fnav { padding-left: var(--pad); padding-right: var(--pad); border-top: 1px solid var(--bordure); height: 68px; }
+
+/* en-tête du terrain (Préparateur, Livreur) : plus de positions absolues ni de fausse barre d'état */
+html.mp-wide .l-field .top { height: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px var(--pad) 16px; }
+html.mp-wide .l-field .statusbar { display: none; }
+html.mp-wide .l-field .top .logo,
+html.mp-wide .l-field .fback,
+html.mp-wide .l-field .ftitle { position: static; width: auto; }
+html.mp-wide .l-field .ftitle { font-size: 26px; }
+
+/* feuilles (notifications, paramètres, profil, identité) : centrées, largeur de lecture */
+html.mp-wide .nt-sheet-wrap { justify-content: center; }
+html.mp-wide .nt-sheet { max-width: 600px; border-radius: 24px 24px 0 0; }
+
+/* ---------- Ordinateur et tablette paysage : menu latéral ---------- */
+html.mp-large .l-app,
+html.mp-large .l-field { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+html.mp-large .l-app > :not(.bnav),
+html.mp-large .l-field > :not(.fnav) { grid-column: 2; }
+html.mp-large .l-app > header, html.mp-large .l-field > .top { grid-row: 1; }
+html.mp-large .l-app > .vt-tabs { grid-row: 2; }
+html.mp-large .l-app > .scroll, html.mp-large .l-field > .body { grid-row: 3; }
+html.mp-large .l-app > .action, html.mp-large .l-field > .factions { grid-row: 4; }
+html.mp-large :is(.l-app > .bnav, .l-field > .fnav) {
+  grid-column: 1; grid-row: 1 / -1; height: auto; flex-direction: column; align-items: stretch; gap: 6px;
+  padding: 24px 14px; border-top: 0; border-right: 1px solid var(--bordure); background: #fff; overflow-y: auto;
+}
+html.mp-large :is(.bnav, .l-field .fnav) .tab {
+  flex: none !important; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px;
+  min-height: 52px; padding: 0 14px; border-radius: 14px; font-size: 15px; text-align: left;
+}
+html.mp-large :is(.bnav, .l-field .fnav) .tab:hover:not(.on):not(.special) { background: var(--creme); }
+html.mp-large :is(.bnav, .l-field .fnav) .tab .icon { flex: none; }
+/* écrans sans onglets : une seule colonne */
+html.mp-large .l-app:not(:has(> .bnav)),
+html.mp-large .l-field:has(> .fnav.hidden) { grid-template-columns: minmax(0, 1fr); }
+html.mp-large .l-app:not(:has(> .bnav)) > *,
+html.mp-large .l-field:has(> .fnav.hidden) > * { grid-column: 1; }
+html.mp-large .l-field > .fnav.hidden { display: none; }
+
+@media (prefers-reduced-motion: reduce) { html.mp-wide .device { transition: none; } }
