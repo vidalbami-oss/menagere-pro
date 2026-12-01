@@ -36,7 +36,9 @@ Fournisseur, au choix avec `OTP_PROVIDER` (aucun repli de l'un sur l'autre) :
 
 7. Activez l'envoi dans l'app (section 6 ci-dessous), avec `canal: 'SMS'`.
 
-Pour vérifier le solde du forfait : `GET https://api.orange.com/sms/admin/v1/contracts?country=CIV`, avec le même jeton.
+Pour vérifier le jeton et le solde du forfait, sans envoyer de SMS : `node tools/orange-check.js`. Il lit `ORANGE_CLIENT_ID` et `ORANGE_CLIENT_SECRET` dans `pilotage/.env` et appelle `GET https://api.orange.com/sms/admin/v1/contracts?country=CIV`. Un forfait non acheté apparaît avec `availableUnits: 0` et `status: PENDING`, et l'envoi d'un SMS répond alors `403 POL0001 Expired contract`.
+
+État au 1er décembre 2026 : l'application `Menagere Pro OTP` (ID `OZ506yAvNvljsmD7`) est abonnée et son jeton fonctionne, mais la page d'achat de forfait d'Orange répond `HTTP_METHOD_NOT_SUPPORTED`. Une demande a été faite à l'équipe Orange locale.
 
 ## B. Twilio : WhatsApp (OTP_PROVIDER=twilio)
 
