@@ -65,8 +65,7 @@ MP.add('preparateur', {
         <p class="fcard-title">Mama Esi · Céréales</p>
         <p class="fcard-text">Riz 12 kg · 15 000 F CFA</p>
         <span class="badge dark">Reçue</span>
-      </a>
-      <a class="btn secondary" data-go="states-shops">États de la liste</a>`,
+      </a>`,
     actions: `<a class="btn" data-go="05-vendor">Commencer les achats</a>`,
   },
   '05-vendor': {
@@ -85,8 +84,7 @@ MP.add('preparateur', {
         <p class="fcard-text">3 × 1 000 = 3 000 F CFA<br>Toucher pour saisir l’achat</p>
         <span class="badge orange">En préparation</span>
       </a>
-      <a class="btn secondary" data-go="08-missing">Produit introuvable</a>
-      <a class="btn secondary" data-go="states-vendor">États de la liste</a>`,
+      <a class="btn secondary" data-go="08-missing">Produit introuvable</a>`,
     actions: `<a class="btn" data-go="06-onions">Saisir un achat</a>`,
   },
   '06-purchase': {
@@ -191,8 +189,7 @@ MP.add('preparateur', {
         <p class="fcard-title">11 autres paniers</p>
         <p class="fcard-text">9 en préparation · 2 prêts<br>Exemple détaillé A01 ci-dessous.</p>
         <span class="badge green">Prête</span>
-      </div>
-      <a class="btn secondary" data-go="states-baskets">États de la liste</a>`,
+      </div>`,
     actions: `<a class="btn" data-go="13-basket">Ouvrir le panier A01</a>`,
   },
   '13-basket': {
@@ -288,8 +285,7 @@ MP.add('preparateur', {
       <div class="fcard">
         <p class="fcard-title">54 000 F CFA dépensés</p>
         <p class="fcard-text">Avance : 60 000 F CFA<br>Solde à restituer : 6 000 F CFA<br>12 justificatifs enregistrés</p>
-      </div>
-      <a class="btn secondary" data-go="states-summary">États de la liste</a>`,
+      </div>`,
     actions: `<a class="btn" data-go="03-slot">Revenir au créneau</a>`,
   },
 
@@ -318,126 +314,6 @@ MP.add('preparateur', {
     actions: `<a class="btn" data-go="20-account">Revenir au compte</a>`,
   },
 });
-
-/* États de listes (vide / chargement / hors connexion / erreur) — même gabarit pour chaque liste */
-(function () {
-  const lead = (t) => `<p class="fs18" style="line-height:1.4;width:100%">${t}</p>`;
-  const box = (title, ill, lines) => `
-      <div class="card" style="padding:20px;gap:12px;min-height:340px">
-        <p class="h2" style="line-height:28px">${title}</p>
-        <div class="row" style="background:var(--vert-pale);border-radius:12px;padding:12px 16px;min-height:72px;width:100%;overflow:hidden">${ill}</div>
-        ${lines}
-      </div>`;
-  const mark = (bg, color, txt, label, bar) => `
-          <div class="fs24 b" style="width:48px;height:48px;flex:none;border-radius:12px;background:${bg};color:${color};display:flex;align-items:center;justify-content:center;line-height:36px">${txt}</div>
-          <div class="stack-4" style="gap:6px;width:168px"><p class="small" style="line-height:22px">${label}</p><i style="display:block;height:5px;width:140px;border-radius:2px;background:${bar}"></i></div>`;
-  const sm = (t) => `<p class="small" style="line-height:22px">${t}</p>`;
-
-  const idx = (node, ctx, list, base, nav) => ({
-    node, title: list.title, back: { go: list.go, label: 'Retour' }, nav,
-    html: `
-      ${lead('Contexte : ' + ctx)}
-      ${lead('Choisir une situation simulée. Chaque vue revient à cette liste.')}
-      <a class="btn secondary" data-go="state-${base}-empty">Vide</a>
-      <a class="btn secondary" data-go="state-${base}-loading">Chargement</a>
-      <a class="btn secondary" data-go="state-${base}-offline">Hors connexion</a>
-      <a class="btn secondary" data-go="state-${base}-error">Erreur</a>`,
-    actions: `<a class="btn" data-go="${list.go}">Retour à la liste</a>`,
-  });
-  const empty = (node, ctx, list, nav, foot) => ({
-    node, title: list.title, back: { go: list.go, label: 'Retour' }, nav,
-    html: `
-      ${lead('Contexte : ' + ctx)}
-      ${box('Aucun élément', mark('#fff', 'var(--nuit)', '0', 'Liste vide', 'var(--vert)'),
-        sm('La liste est vide. Reviens au prochain créneau.') + sm('Liste vide'))}
-      ${lead(foot)}`,
-    actions: `<a class="btn" data-go="${list.go}">Retour à la liste</a>`,
-  });
-  const loading = (node, ctx, list, nav, foot) => ({
-    node, title: list.title, back: { go: list.go, label: 'Retour' }, nav,
-    html: `
-      ${lead('Contexte : ' + ctx)}
-      ${box('Chargement en cours', `
-          <div class="stack-8" style="width:244px">
-            <i class="skeleton" style="display:block;height:8px;width:210px;border-radius:4px"></i>
-            <i class="skeleton" style="display:block;height:8px;width:160px;border-radius:4px"></i>
-            <i class="skeleton" style="display:block;height:8px;width:190px;border-radius:4px"></i>
-          </div>`,
-        sm('Nous préparons ta liste. Encore un instant.') + sm('Chargement'))}
-      ${lead(foot)}`,
-    actions: `<a class="btn" data-go="${list.go}">Retour à la liste</a>`,
-  });
-  const offline = (node, ctx, list, nav, foot) => ({
-    node, title: list.title, back: { go: list.go, label: 'Retour' }, nav,
-    html: `
-      ${lead('Contexte : ' + ctx)}
-      ${box('Hors connexion', mark('var(--mangue)', 'var(--nuit)', '2', 'Actions en attente', 'var(--vert)'),
-        sm('Hors connexion. Se reconnecter avant toute nouvelle action.') + sm('Hors connexion'))}
-      ${lead(foot)}`,
-    actions: `<a class="btn" data-go="${list.go}">Réessayer</a>`,
-  });
-  const error = (node, ctx, list, nav, foot) => ({
-    node, title: list.title, back: { go: list.go, label: 'Retour' }, nav,
-    html: `
-      ${lead('Contexte : ' + ctx)}
-      ${box('Un souci est survenu', mark('#c0392b', '#fff', '!', 'Liste indisponible', '#c0392b'),
-        sm('Impossible de charger la liste. Réessaie dans un instant.') +
-        `<a class="btn" data-go="${list.go}">Réessayer</a>` + sm('Erreur de chargement'))}
-      ${lead(foot)}`,
-    actions: `<a class="btn" data-go="${list.go}">Réessayer</a>`,
-  });
-
-  const shops = { go: '04-shops', title: 'Achats par vendeuse' };
-  const offFoot = 'Garder colis et justificatifs. Rétablir le réseau, puis réessayer cette liste.';
-  const errFoot = 'Réessayer. Si le problème persiste, contacter l’assistance terrain.';
-
-  MP.add('preparateur', {
-    /* Achats par vendeuse */
-    'states-shops': idx('5:15280', 'Achats par vendeuse', shops, 'shops', 'shops'),
-    'state-shops-empty': empty('5:15344', 'Achats par vendeuse', shops, 'shops',
-      'Aucun élément dans achats par vendeuse. Vérifie le créneau assigné ou contacte l’aide.'),
-    'state-shops-loading': loading('5:15410', 'Achats par vendeuse', shops, 'shops',
-      'Chargement : achats par vendeuse. Revenir à la liste exemple ci-dessous.'),
-    'state-shops-offline': offline('5:15475', 'Achats par vendeuse', shops, 'shops', offFoot),
-    'state-shops-error': error('5:15541', 'Achats par vendeuse', shops, 'shops', errFoot),
-  });
-
-  const vendor = { go: '05-vendor', title: 'Articles de Mama Awa' };
-  MP.add('preparateur', {
-    /* Articles de Mama Awa */
-    'states-vendor': idx('5:15609', 'Articles de Mama Awa', vendor, 'vendor', 'shops'),
-    'state-vendor-empty': empty('5:15673', 'Articles de Mama Awa', vendor, 'shops',
-      'Aucun élément dans articles de mama awa. Vérifie le créneau assigné ou contacte l’aide.'),
-    'state-vendor-loading': loading('5:15739', 'Articles de Mama Awa', vendor, 'shops',
-      'Chargement : articles de mama awa. Revenir à la liste exemple ci-dessous.'),
-    'state-vendor-offline': offline('5:15804', 'Articles de Mama Awa', vendor, 'shops', offFoot),
-    'state-vendor-error': error('5:15870', 'Articles de Mama Awa', vendor, 'shops', errFoot),
-  });
-
-  const baskets = { go: '12-baskets', title: 'Paniers du créneau' };
-  MP.add('preparateur', {
-    /* Paniers du créneau */
-    'states-baskets': idx('5:15938', 'Paniers du créneau', baskets, 'baskets', 'baskets'),
-    'state-baskets-empty': empty('5:16002', 'Paniers du créneau', baskets, 'baskets',
-      'Aucun élément dans paniers du créneau. Vérifie le créneau assigné ou contacte l’aide.'),
-    'state-baskets-loading': loading('5:16068', 'Paniers du créneau', baskets, 'baskets',
-      'Chargement : paniers du créneau. Revenir à la liste exemple ci-dessous.'),
-    'state-baskets-offline': offline('5:16133', 'Paniers du créneau', baskets, 'baskets', offFoot),
-    'state-baskets-error': error('5:16199', 'Paniers du créneau', baskets, 'baskets', errFoot),
-  });
-
-  const summary = { go: '19-summary', title: 'Récapitulatif' };
-  MP.add('preparateur', {
-    /* Récapitulatif */
-    'states-summary': idx('5:16267', 'Récapitulatif', summary, 'summary', 'slot'),
-    'state-summary-empty': empty('5:16331', 'Récapitulatif', summary, 'slot',
-      'Aucun élément dans récapitulatif. Vérifie le créneau assigné ou contacte l’aide.'),
-    'state-summary-loading': loading('5:16397', 'Récapitulatif', summary, 'slot',
-      'Chargement : récapitulatif. Revenir à la liste exemple ci-dessous.'),
-    'state-summary-offline': offline('5:16462', 'Récapitulatif', summary, 'slot', offFoot),
-    'state-summary-error': error('5:16528', 'Récapitulatif', summary, 'slot', errFoot),
-  });
-})();
 
 /* Variantes d’achat (riz, poisson, oignons), SMS renvoyé, appel assistance */
 MP.add('preparateur', {

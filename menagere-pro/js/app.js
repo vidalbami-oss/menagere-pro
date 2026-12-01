@@ -7,10 +7,10 @@
   let current = { space: null, screen: null };
 
   /* ---------------- Routing ----------------
-     #/                         -> hub
+     #/                         -> accueil (choix du profil, inscription)
      #/<space>/<screen>         -> screen
      #/inscription/<profil>     -> inscription du profil (js/inscription.js)
-     #/<space>/<screen>?mobile  -> desk space rendered in a 360×800 frame */
+     #/<space>/<screen>?mobile  -> espace bureau affiché en format téléphone */
   function parse() {
     const h = location.hash.replace(/^#\/?/, '');
     const [path, query = ''] = h.split('?');
@@ -32,7 +32,7 @@
     let s = space, sc = target;
     if (target && target.includes(':')) [s, sc] = target.split(':');
     if (target !== 'hub' && !(MP.screens[s] && MP.screens[s][sc])) {
-      toast('Écran non disponible dans la maquette');
+      toast('Bientôt disponible');
       console.warn('[MP] missing screen', s, sc);
       return;
     }
@@ -140,69 +140,8 @@
   }
 
   /* ---------------- Toolbar + Hub ---------------- */
-  function toolbar(spaceId, screenId) {
-    const space = MP.spaces[spaceId];
-    if (MP.store.role && MP.store.role !== 'demo') {
-      return `<div class="toolbar">
-        <a class="tb-home" href="#/" data-switch-role>‹ Changer de profil</a>
-        <span class="tb-space">${esc(space.name)}</span><span class="tb-spacer"></span>
-      </div>`;
-    }
-    const list = MP.screens[spaceId] || {};
-    const opts = Object.keys(list).map((id) => `<option value="${esc(id)}"${id === screenId ? ' selected' : ''}>${esc(id)} — ${esc(list[id].label || list[id].title || '')}</option>`).join('');
-    const ids = Object.keys(list); const i = ids.indexOf(screenId);
-    const prev = ids[i - 1], next = ids[i + 1];
-    const isDesk = space.layout === 'desk';
-    const mobile = parse().mobile;
-    return `<div class="toolbar">
-      <a class="tb-home" href="#/espaces">← Espaces</a>
-      <span class="tb-space">${esc(space.name)}</span>
-      <select aria-label="Aller à l’écran" data-picker>${opts}</select>
-      <button class="tb-btn tb-hide-sm" title="Écran précédent" ${prev ? `data-go="${prev}"` : 'disabled'}>‹</button>
-      <button class="tb-btn tb-hide-sm" title="Écran suivant" ${next ? `data-go="${next}"` : 'disabled'}>›</button>
-      <span class="tb-spacer"></span>
-      ${isDesk ? '' : `<button class="tb-btn tb-hide-sm" data-frame-toggle aria-pressed="${!!(MP.adaptive && MP.adaptive.framed())}">${MP.adaptive && MP.adaptive.framed() ? 'Plein écran' : 'Cadre téléphone'}</button>`}
-      ${isDesk ? `<a class="tb-btn tb-hide-sm" href="#/${spaceId}/${screenId}${mobile ? '' : '?mobile'}">${mobile ? 'Vue web' : 'Vue mobile'}</a>` : ''}
-    </div>`;
-  }
-
-  function hub() {
-    const cards = Object.values(MP.spaces).map((s) => {
-      const second = s.id === 'operations' ? 'Alertes' : 'Inscription';
-      const extra = s.id === 'grossiste' ? `<a class="btn secondary" href="#/grossiste/${s.start}?mobile">Mobile</a>` : '';
-      return `<div class="space-card">
-        <p class="eyebrow">${esc(s.eyebrow)}</p><h2>${esc(s.name)}</h2>
-        <p class="txt">${HUB_TXT[s.id]}</p>
-        <div class="btns"><a class="btn secondary" href="#/${s.id}/${s.start}">Ouvrir</a><a class="btn secondary" href="#/${s.id}/${s.signup}">${second}</a>${extra}</div>
-      </div>`;
-    }).join('');
-    const count = Object.values(MP.screens).reduce((n, o) => n + Object.keys(o).length, 0);
-    return `<div class="hub">
-      <div class="hub-head">${logo()}<p>PROTOTYPE DE SERVICE · ABIDJAN</p></div>
-      <div class="hub-hero">
-        <div class="hub-intro">
-          <p class="eyebrow">MÉNAGÈRE PRO</p>
-          <h1>Le quartier, au cœur<br>de chaque livraison.</h1>
-          <p class="txt">Boutiques, marché et livraisons groupées à Abidjan.<br>Choisis un espace pour découvrir ses parcours.</p>
-          <p class="meta">ANDROID 360 × 800     WEB 1440     FRANÇAIS     ${count} ÉCRANS</p>
-        </div>
-        <img class="hub-photo" src="assets/img/visuels/BAN-01.jpg" alt="Panier du marché">
-      </div>
-      <div class="hub-spaces">${cards}</div>
-      <div class="hub-start">
-        <a class="btn" href="#/menagere/welcome">Commencer côté ménagère</a>
-        <p>Des accès séparés : les grossistes sont réservés aux boutiques validées.<br>Données de démonstration : paiements, SMS, appels et imports sont simulés.</p>
-      </div>
-    </div>`;
-  }
-  const HUB_TXT = {
-    menagere: 'Boutiques et marché du quartier.<br>Commande, paie et suis ton panier.',
-    boutique: 'Préparez les paniers et commandez<br>chez vos grossistes.',
-    grossiste: 'Commandes, catalogue et relevés.<br>Uniquement vos boutiques clientes.',
-    preparateur: 'Achats regroupés, budget et paniers.<br>Du marché à la remise au livreur.',
-    livreur: 'Une tournée, des arrêts ordonnés.<br>Collecte, remise par PIN et gains.',
-    operations: 'Tournées, alertes et comptes.<br>Pilotez l’activité à Abidjan.',
-  };
+  // Version application : aucune barre d'outils de démonstration (on change de profil par Compte › Se déconnecter)
+  const toolbar = () => '';
 
   /* ---------------- Accueil « Qui es-tu ? » (entrée de l'application) ---------------- */
   const ROLES = [
@@ -229,7 +168,6 @@
         <img class="photo" style="height:134px" src="assets/img/visuels/BAN-01.jpg" alt="Panier de légumes du marché">
         ${cards}
         ${web}
-        <a class="small t-green w100 center" href="#/espaces">Voir tous les espaces (démo)</a>
       </div></div>
     </div>`;
   }
@@ -248,17 +186,17 @@
     const { space: spaceId, screen, mobile } = parse();
     const space = MP.spaces[spaceId];
     const role = MP.store.role;
-    if (spaceId === 'espaces') { MP.store.setRole('demo'); document.title = 'Ménagère Pro · Tous les espaces'; root.innerHTML = hub(); window.scrollTo(0, 0); if (MP.motion) MP.motion.enter(root); return; }
+    if (spaceId === 'espaces' || role === 'demo') { if (role === 'demo') MP.store.setRole(null); location.replace('#/'); return; }
     if (spaceId === 'inscription' && MP.inscription) { MP.inscription.mount(root, screen); return; }
     if (!space) {
-      if (role && role !== 'demo' && MP.spaces[role]) { location.replace(`#/${role}/${entry(role)}`); return; }
+      if (role && MP.spaces[role]) { location.replace(`#/${role}/${entry(role)}`); return; }
       document.title = 'Ménagère Pro';
       // Page de bienvenue « Vos univers » (js/univers.js) ; repli sur l'ancien choix de profil
       if (MP.univers) { MP.univers.mount(root); window.scrollTo(0, 0); return; }
       root.innerHTML = `<div class="stage" style="padding-top:16px"><div class="device">${rolePicker()}</div></div>`; fit(); if (MP.motion) MP.motion.enter(root); return;
     }
-    // Accès par profil : chacun ne voit que son espace (la démo voit tout).
-    if (role !== 'demo') {
+    // Accès par profil : chacun ne voit que son espace.
+    {
       if (!role) { location.replace('#/'); return; }
       if (role !== spaceId) { toast(`Espace réservé au profil ${space.name}`); location.replace(`#/${role}/${entry(role)}`); return; }
       // Grossistes : visibles uniquement par une boutique du quartier enregistrée et validée.
@@ -299,7 +237,7 @@
   }
 
   function fit() {
-    const d = $('.device'); if (!d || innerWidth <= 520 || document.documentElement.classList.contains('mp-wide')) return;
+    const d = $('.device'); if (!d || innerWidth <= 520 || document.documentElement.classList.contains('mp-fluid')) return;
     const avail = innerHeight - parseInt(getComputedStyle(document.documentElement).getPropertyValue('--toolbar-h')) - 32;
     d.style.setProperty('--fit', Math.min(1, avail / 800).toFixed(3));
   }

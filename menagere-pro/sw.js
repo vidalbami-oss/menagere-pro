@@ -1,10 +1,10 @@
-/* Service worker : réseau d'abord, cache en secours (appli utilisable hors ligne)
-   + notifications Push Web des nouvelles commandes (grossiste, boutique, préparateur, livreur).
+/* Service worker : rÃ©seau d'abord, cache en secours (appli utilisable hors ligne)
+   + notifications Push Web des nouvelles commandes (grossiste, boutique, prÃ©parateur, livreur).
    Push : le serveur (tools/push-server.js ou votre back-end) envoie { title, body, role, url, tag, commande }.
-   La notification reste affichée jusqu'à une action (requireInteraction), vibre, et propose
-   « Accepter / Voir » et « Couper ». Le son de la notification est celui du téléphone : un service worker
-   ne peut pas jouer la sonnerie Web Audio ; dès que l'appli est ouverte, la sonnerie complète prend le relais. */
-const CACHE = 'menagere-pro-v20';
+   La notification reste affichÃ©e jusqu'Ã  une action (requireInteraction), vibre, et propose
+   Â« Accepter / Voir Â» et Â« Couper Â». Le son de la notification est celui du tÃ©lÃ©phone : un service worker
+   ne peut pas jouer la sonnerie Web Audio ; dÃ¨s que l'appli est ouverte, la sonnerie complÃ¨te prend le relais. */
+const CACHE = 'menagere-pro-v21';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -25,11 +25,11 @@ self.addEventListener('fetch', (e) => {
 const TARGET = { grossiste: '#/grossiste/orders', boutique: '#/boutique/baskets', preparateur: '#/preparateur/03-slot', livreur: '#/livreur/13-offer' };
 function show(d) {
   const role = d.role || '';
-  return self.registration.showNotification(d.title || 'Nouvelle commande reçue !', {
+  return self.registration.showNotification(d.title || 'Nouvelle commande reÃ§ue !', {
     body: d.body || 'Touchez pour voir la commande.',
     tag: d.tag || 'mp-commande',
-    renotify: true,                       // re-sonne / re-vibre même si une notification du même groupe est affichée
-    requireInteraction: true,             // reste à l'écran jusqu'à une action
+    renotify: true,                       // re-sonne / re-vibre mÃªme si une notification du mÃªme groupe est affichÃ©e
+    requireInteraction: true,             // reste Ã  l'Ã©cran jusqu'Ã  une action
     vibrate: [400, 180, 400, 180, 600],
     icon: 'assets/logo.svg', badge: 'assets/logo.svg',
     timestamp: d.at || Date.now(),
@@ -42,16 +42,16 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    // appli visible : la page sonne elle-même (bannière + sonnerie) ; sinon notification système
+    // appli visible : la page sonne elle-mÃªme (banniÃ¨re + sonnerie) ; sinon notification systÃ¨me
     const visible = wins.some((w) => w.visibilityState === 'visible');
     wins.forEach((w) => w.postMessage({ type: 'mp-push', data: d }));
     if (!visible) await show(d);
   })());
 });
-// la page peut aussi demander une notification système (onglet en arrière-plan, sans serveur Push)
+// la page peut aussi demander une notification systÃ¨me (onglet en arriÃ¨re-plan, sans serveur Push)
 self.addEventListener('message', (e) => { if (e.data && e.data.type === 'mp-notify') e.waitUntil(show(e.data.data || {})); });
 
-// adresse d'ouverture d'une notification : uniquement un écran de l'appli (même origine, « #/… »),
+// adresse d'ouverture d'une notification : uniquement un Ã©cran de l'appli (mÃªme origine, Â« #/â€¦ Â»),
 // jamais un site externe, quel que soit le contenu du push
 function safeUrl(raw) {
   const home = new URL('./#/', self.registration.scope).href;

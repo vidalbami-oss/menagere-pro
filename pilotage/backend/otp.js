@@ -10,6 +10,8 @@
      (corps {{1}} = code, bouton « Copier le code » = code), en français (fr) ou en anglais (en) ;
    - twilio : POST https://api.twilio.com/2010-04-01/Accounts/{SID}/Messages.json, From/To « whatsapp:+225… »,
      modèle Content « whatsapp/authentication » (ContentSid HX…, un par langue), ContentVariables {"1": code}.
+   Par e-mail (send({ email }), verify({ email })) : API Resend (RESEND_API_KEY, MAIL_FROM), mêmes règles
+   (code haché, usage unique, essais et envois limités), clé dérivée de l'adresse.
    Aucun repli d'un fournisseur sur l'autre : sans configuration, l'envoi répond 503 ; si le fournisseur refuse, 502
    et le code est effacé. */
 const crypto = require('crypto');
@@ -146,16 +148,64 @@ const SENDERS = { orange: sendOrange, twilio: sendTwilio, meta: sendMeta };
 const CANAL = { orange: 'sms', twilio: 'whatsapp', meta: 'whatsapp' };
 const sendWhatsApp = (to, code, language) => SENDERS[cfg.OTP_PROVIDER](to, code, language);
 
+/* ---------- E-mail : API Resend ---------- */
+const E = () => cfg.EMAIL;
+const mailConfigured = () => !!(E().RESEND_API_KEY && E().FROM);
+/** Adresse e-mail normalisée (minuscules, sans espaces) ou null si elle est invalide. */
+function normalizeEmail(email) {
+  const e = String(email == null ? '' : email).trim().toLowerCase();
+  return e.length <= 254 && /^[^s@]+@[^s@]+.[^s@]{2,}$/.test(e) ? e : null;
+}
+const MAIL = {
+  fr: (code) => ({ subject: `Ton code Ménagère Pro : ${code}`, text: `Bonjour,
+
+Ton code de vérification Ménagère Pro est ${code}.
+Il expire dans ${cfg.OTP_TTL_MIN} minutes. Ne le donne à personne, même à l'équipe.
+
+Si tu n'as rien demandé, ignore ce message.` }),
+  en: (code) => ({ subject: `Your Ménagère Pro code: ${code}`, text: `Hello,
+
+Your Ménagère Pro verification code is ${code}.
+It expires in ${cfg.OTP_TTL_MIN} minutes. Never share it, even with our team.
+
+If you did not ask for it, ignore this message.` }),
+};
+// version HTML : le code en grand, le reste du texte en paragraphes
+const mailHtml = (code, text) => '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#10251a"><h2 style="color:#173826">Ménagère Pro</h2>'
+  + text.split('\n').filter(Boolean).map((l) => l.includes(code)
+    ? '<p style="font-size:32px;font-weight:700;letter-spacing:6px;color:#2e8558;margin:18px 0">' + code + '</p>'
+    : '<p>' + l.replace(/[<>&]/g, '') + '</p>').join('') + '</div>';
+async function sendEmail(to, code, language) {
+  const m = MAIL[language](code);
+  let r;
+  try {
+    r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + E().RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: E().FROM, to: [to], subject: m.subject, text: m.text, html: mailHtml(code, m.text) }), signal: AbortSignal.timeout(10000) });
+  } catch (e) { throw new Error('Resend injoignable : ' + e.message); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(`Resend a refusé l'envoi (HTTP ${r.status}${j && j.message ? ' : ' + j.message : ''})`);
+  return (j && j.id) || 'resend';
+}
+
+/** Cible d'un code : { phone } (SMS ou WhatsApp) ou { email }. Accepte aussi un numéro seul (ancien appel). */
+function target(t) {
+  if (t && typeof t === 'object' && t.email != null) {
+    const email = normalizeEmail(t.email);
+    return email ? { key: hmac('otp-mail:' + email), to: email, canal: 'email', ready: mailConfigured(), deliver: sendEmail, miss: ['RESEND_API_KEY', 'MAIL_FROM'].filter((k, i) => !(i ? E().FROM : E().RESEND_API_KEY)) } : { error: 'adresse e-mail invalide' };
+  }
+  const tel = normalize(t && typeof t === 'object' ? t.phone : t);
+  return tel ? { key: keyOf(tel), to: tel, canal: CANAL[cfg.OTP_PROVIDER], ready: configured(), deliver: sendWhatsApp, miss: missing() } : { error: 'numéro de téléphone invalide' };
+}
+
 /** Envoie un nouveau code. Renvoie { code: statut HTTP, body }. */
-async function send(phone, language) {
-  const tel = normalize(phone);
-  if (!tel) return { code: 422, body: { ok: false, error: 'numéro de téléphone invalide' } };
-  if (!configured()) {
-    console.error('[otp] envoi des codes non configuré, variables manquantes : ' + missing().join(', '));
+async function send(who, language) {
+  const t = target(who);
+  if (t.error) return { code: 422, body: { ok: false, error: t.error } };
+  if (!t.ready) {
+    console.error(`[otp] envoi des codes (${t.canal || 'sms'}) non configuré, variables manquantes : ` + t.miss.join(', '));
     return { code: 503, body: { ok: false, error: 'envoi des codes indisponible (service non configuré)' } };
   }
-  const key = keyOf(tel), now = Date.now();
-  if (await shield.count('otpsend:' + key, 3600e3, false) >= cfg.OTP_SENDS_PER_HOUR) return { code: 429, body: { ok: false, error: 'trop de codes demandés pour ce numéro, réessaie dans une heure' } };
+  const key = t.key, now = Date.now();
+  if (await shield.count('otpsend:' + key, 3600e3, false) >= cfg.OTP_SENDS_PER_HOUR) return { code: 429, body: { ok: false, error: t.canal === 'email' ? 'trop de codes demandés pour cette adresse, réessaie dans une heure' : 'trop de codes demandés pour ce numéro, réessaie dans une heure' } };
   const code = generate();
   // un seul code actif par numéro ; remplacé seulement si le précédent a plus de 30 s (insertion atomique)
   const ins = await run(`INSERT INTO otp_codes (cle, code_hash, expire_at, essais, envoye_at) VALUES (?, ?, ?, 0, ?)
@@ -164,21 +214,21 @@ async function send(phone, language) {
   if (!ins.rows.length) return { code: 429, body: { ok: false, error: 'un code vient d’être envoyé, patiente 30 secondes' } };
   await shield.count('otpsend:' + key, 3600e3);
   try {
-    await sendWhatsApp(tel, code, lang(language));
+    await t.deliver(t.to, code, lang(language));
   } catch (e) {
     await run('DELETE FROM otp_codes WHERE cle = ? AND code_hash = ?', key, hashOf(key, code));
     console.error('[otp] ' + e.message);
     return { code: 502, body: { ok: false, error: 'envoi du code impossible, réessaie' } };
   }
-  return { code: 200, body: { ok: true, canal: CANAL[cfg.OTP_PROVIDER], expiresIn: cfg.OTP_TTL_MIN * 60 } };
+  return { code: 200, body: { ok: true, canal: t.canal, expiresIn: cfg.OTP_TTL_MIN * 60 } };
 }
 
 /** Vérifie un code saisi. 200 si bon (le code est alors consommé), 401 si faux (essais restants), 410 si expiré ou épuisé. */
-async function verify(phone, code) {
-  const tel = normalize(phone);
-  if (!tel) return { code: 422, body: { ok: false, error: 'numéro de téléphone invalide' } };
+async function verify(who, code) {
+  const t = target(who);
+  if (t.error) return { code: 422, body: { ok: false, error: t.error } };
   if (!/^\d{6}$/.test(String(code == null ? '' : code))) return { code: 422, body: { ok: false, error: 'code à 6 chiffres attendu' } };
-  const key = keyOf(tel), now = Date.now();
+  const key = t.key, now = Date.now();
   // l'essai est compté avant la comparaison (atomique) : des requêtes simultanées ne dépassent pas OTP_MAX_TRIES
   const row = (await run('UPDATE otp_codes SET essais = essais + 1 WHERE cle = ? AND expire_at > ? AND essais < ? RETURNING code_hash, essais', key, now, cfg.OTP_MAX_TRIES)).rows[0];
   if (!row) return { code: 410, body: { ok: false, error: 'code expiré ou trop d’essais, demande un nouveau code' } };
@@ -197,4 +247,4 @@ async function verify(phone, code) {
 /** Maintenance : codes expirés. */
 const purge = (now = Date.now()) => run('DELETE FROM otp_codes WHERE expire_at < ?', now);
 
-module.exports = { send, verify, purge, normalize, configured, payload, twilioForm, orangeBody, generate, lang };
+module.exports = { send, verify, purge, normalize, normalizeEmail, mailConfigured, configured, payload, twilioForm, orangeBody, generate, lang };

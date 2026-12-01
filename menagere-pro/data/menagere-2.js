@@ -88,8 +88,7 @@ MP.add('menagere', {
       <a class="card tight" data-go="tracking"><p class="card-title">Commande n°1042 • 7 500 F</p><p class="card-text">En route • Demain 8 h–10 h</p></a>
       <h2 class="h2">Passées</h2>
       <a class="card tight" data-go="receipt"><p class="card-title">Commande n°1031 • 7 500 F</p><p class="card-text">Livrée • 20 novembre 2026</p></a>
-      <a class="card tight" data-go="claim"><p class="card-title">Réclamation n°R1042</p><p class="card-text">À confirmer • Manquant</p></a>
-      <a class="card tight" data-go="states-orders"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="claim"><p class="card-title">Réclamation n°R1042</p><p class="card-text">À confirmer • Manquant</p></a>`,
     actions: `<a class="btn" data-go="tracking">Suivre ma commande</a>`,
   },
 
@@ -164,8 +163,7 @@ MP.add('menagere', {
       <a class="back" data-go="home"><img class="icon" src="assets/icons/menagere/back.svg" alt="">Retour</a>
       <h1 class="h1">Tes favoris</h1>
       <a class="card tight" data-go="product"><p class="card-title">Tomates fraîches • 1 kg</p><p class="card-text">Marché de Cocody • 1 000 F</p></a>
-      <a class="card tight" data-go="product-rice"><img class="line-thumb" src="assets/img/visuels/riz-cuisine-40.png" alt="Sac de riz" loading="lazy"><p class="card-title">Riz local • 5 kg</p><p class="card-text">Boutique du quartier • 5 000 F</p></a>
-      <a class="card tight" data-go="states-favorites"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="product-rice"><img class="line-thumb" src="assets/img/visuels/riz-cuisine-40.png" alt="Sac de riz" loading="lazy"><p class="card-title">Riz local • 5 kg</p><p class="card-text">Boutique du quartier • 5 000 F</p></a>`,
     actions: `<a class="btn" data-go="shops">Voir les boutiques</a>`,
   },
 
@@ -176,8 +174,7 @@ MP.add('menagere', {
       <a class="back" data-go="account"><img class="icon" src="assets/icons/menagere/back.svg" alt="">Retour</a>
       <h1 class="h1">Tes adresses</h1>
       <a class="card tight" data-go="editaddress"><p class="card-title">Maison • Adresse principale</p><p class="card-text">Cocody • Portail bleu après la pharmacie</p></a>
-      <a class="card tight" data-go="addaddress"><p class="card-title">Ajouter une adresse</p></a>
-      <a class="card tight" data-go="states-addresses"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="addaddress"><p class="card-title">Ajouter une adresse</p></a>`,
     actions: `<a class="btn" data-go="addaddress">Ajouter une adresse</a>`,
   },
 

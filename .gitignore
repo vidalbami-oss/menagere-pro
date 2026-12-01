@@ -44,3 +44,6 @@ Desktop.ini
 .vercel
 .env*
 !.env.example
+
+# Captures des tests automatisés
+.playwright-mcp/

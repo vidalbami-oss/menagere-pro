@@ -1,12 +1,13 @@
 /* Interface adaptable : téléphone, tablette Android, ordinateur (js/adaptive.js pose les classes).
+   html.mp-fluid             : l'application remplit l'écran (tous formats, sauf aperçu « cadre téléphone ») ;
    html.mp-wide  (≥ 600 px)  : l'application occupe tout l'écran, contenu centré sur une colonne lisible ;
    html.mp-large (≥ 1024 px) : la barre d'onglets du bas devient un menu latéral, colonne plus large.
    Espaces Grossiste et Opérations (mise en page bureau) : déjà adaptés, non concernés.
    Aperçu « cadre téléphone » (démo) : localStorage mp.cadre = '1' (bouton de la barre d'outils démo). */
 
 /* ---------- Plein écran dès la tablette ---------- */
-html.mp-wide .stage:not(.is-desk) { display: block; padding: var(--toolbar-h) 0 0; min-height: 0; }
-html.mp-wide .device {
+html.mp-fluid .stage:not(.is-desk) { display: block; padding: var(--toolbar-h) 0 0; min-height: 0; }
+html.mp-fluid .device {
   width: 100%; height: calc(100vh - var(--toolbar-h)); height: calc(100dvh - var(--toolbar-h));
   border-radius: 0; box-shadow: none; zoom: 1 !important;
 }
@@ -34,11 +35,13 @@ html.mp-wide .bnav .tab { min-height: 60px; }
 html.mp-wide .l-field .fnav { padding-left: var(--pad); padding-right: var(--pad); border-top: 1px solid var(--bordure); height: 68px; }
 
 /* en-tête du terrain (Préparateur, Livreur) : plus de positions absolues ni de fausse barre d'état */
-html.mp-wide .l-field .top { height: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px var(--pad) 16px; }
-html.mp-wide .l-field .statusbar { display: none; }
-html.mp-wide .l-field .top .logo,
-html.mp-wide .l-field .fback,
-html.mp-wide .l-field .ftitle { position: static; width: auto; }
+html.mp-fluid .l-field .top { height: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px var(--pad) 16px; }
+html.mp-fluid .l-field .statusbar { display: none; }
+html.mp-fluid .l-field .top .logo,
+html.mp-fluid .l-field .fback,
+html.mp-fluid .l-field .ftitle { position: static; width: auto; max-width: 100%; }
+html.mp-fluid .l-field .top { padding: 14px var(--pad, 20px) 14px; }
+html.mp-wide .l-field .top .nt-dock { right: var(--pad); }
 html.mp-wide .l-field .ftitle { font-size: 26px; }
 
 /* feuilles (notifications, paramètres, profil, identité) : centrées, largeur de lecture */
@@ -72,3 +75,31 @@ html.mp-large .l-field:has(> .fnav.hidden) > * { grid-column: 1; }
 html.mp-large .l-field > .fnav.hidden { display: none; }
 
 @media (prefers-reduced-motion: reduce) { html.mp-wide .device { transition: none; } }
+
+/* ---------- Petits téléphones : en-tête compact (logo réduit au symbole, icônes 38 px) ---------- */
+@media (max-width: 480px) {
+  html.mp-fluid .l-app > header.has-nt-dock { padding: 10px 12px; gap: 6px; }
+  html.mp-fluid .l-app > header.has-nt-dock > img.logo { width: 30px; height: 30px; object-fit: cover; object-position: left center; }
+  html.mp-fluid .l-app > header.has-nt-dock > svg { width: 124px; height: 30px; margin-right: -94px; clip-path: inset(0 94px 0 0); flex: none; }
+  html.mp-fluid .nt-dock { gap: 4px; }
+  html.mp-fluid .nt-dock :is(.nt-icon, .gm-burger, .sn-dock, button:not(.nt-help)) { width: 38px; height: 38px; min-width: 38px; }
+  html.mp-fluid .nt-help { height: 38px; padding: 0 10px; font-size: 14px; }
+  html.mp-fluid .l-field .top .nt-dock { top: 12px; right: 12px; }
+  html.mp-fluid .l-field .top .logo { margin-top: 2px; }
+}
+
+/* ---------- Contenu des maquettes : jamais plus large que l'écran ---------- */
+html.mp-fluid :is(.l-app, .l-field) :is([style*="width:316px"], [style*="width: 316px"], [style*="width:320px"], [style*="width: 320px"]) { max-width: 100%; }
+html.mp-wide :is(.l-app, .l-field) :is([style*="width: 316px"]) { width: 100% !important; }
+html.mp-fluid :is(.parcours, .corps) > .row { flex-wrap: wrap; max-width: 100%; }
+/* pavé numérique (PIN) : colonnes souples */
+html.mp-fluid [style*="grid-template-columns: repeat(3, 100px)"] { grid-template-columns: repeat(3, minmax(0, 100px)) !important; justify-content: center; }
+/* code à 6 chiffres : cases souples sur petit écran */
+@media (max-width: 400px) {
+  html.mp-fluid .otp input[style*="flex:0 0 46px"] { flex: 1 1 0 !important; min-width: 0; }
+  html.mp-fluid .vt-burger { width: 38px; height: 38px; min-width: 38px; }
+}
+@media (max-width: 480px) {
+  html.mp-fluid .l-field .top .logo { width: 30px; height: 30px; object-fit: cover; object-position: left center; }
+  html.mp-fluid .l-field .top { min-height: 62px; }
+}

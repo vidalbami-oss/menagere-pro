@@ -127,8 +127,7 @@ MP.add('boutique', {
       <h2 class="h2">À traiter • 3</h2>
       <a class="card tight" data-go="basketdetail"><p class="card-title">Nouveau • n°1042 • 7 500 F</p><p class="card-text">Retrait à 8 h • Réponse sous 02:00</p></a>
       <a class="card tight" data-go="prepare"><p class="card-title">n°1043 • 6 000 F</p><p class="card-text">En préparation • Retrait à 8 h 30</p></a>
-      <a class="card tight" data-go="ready"><p class="card-title">n°1044 • 8 000 F</p><p class="card-text">Prête • Retrait à 9 h</p></a>
-      <a class="card tight" data-go="states-baskets"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="ready"><p class="card-title">n°1044 • 8 000 F</p><p class="card-text">Prête • Retrait à 9 h</p></a>`,
     actions: `<a class="btn" data-go="basketdetail">Ouvrir le nouveau panier</a>`,
   },
 
@@ -154,8 +153,7 @@ MP.add('boutique', {
       <span class="badge orange">En préparation</span>
       <button class="card tight" data-go="prepare"><img class="line-thumb" src="assets/img/visuels/riz-sac-56.png" alt="Sac de riz" loading="lazy"><p class="card-title">Riz local • 1 sac de 5 kg</p><p class="card-text">Coché • Prêt à emballer • 5 000 F</p></button>
       <a class="card tight" data-go="ready"><p class="card-title">Tomates • 2 kg</p><p class="card-text">À cocher • 2 000 F</p></a>
-      <a class="card tight" data-go="missing"><p class="card-title">Produit manquant ?</p><p class="card-text">Proposer une alternative ou retirer</p></a>
-      <a class="card tight" data-go="states-prepare"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="missing"><p class="card-title">Produit manquant ?</p><p class="card-text">Proposer une alternative ou retirer</p></a>`,
     actions: `<a class="btn" data-go="ready">Marquer comme prêt</a>`,
   },
 
@@ -226,8 +224,7 @@ MP.add('boutique', {
       <button class="card tight" data-go="wholesalecatalog"><p class="card-title">Dépôt du Vivrier</p><p class="card-text">Riz et céréales • Mar / Ven • Minimum 15 000 F</p></button>
       <button class="card tight" data-go="wholesalecatalog"><p class="card-title">Coopérative du Frais</p><p class="card-text">Légumes • Lun / Mer / Ven • Minimum 5 000 F</p></button>
       <a class="card tight pale" data-go="magic"><p class="card-title">Liste magique de réassort</p><p class="card-text">Écrivez, dictez ou photographiez votre liste : on compose la commande.</p></a>
-      <button class="card tight" data-go="supplycart"><p class="card-title">Refaire le dernier approvisionnement</p><p class="card-text">26 000 F • 2 grossistes</p></button>
-      <button class="card tight" data-go="states-wholesalers"><p class="card-title">États de la liste</p></button>`,
+      <button class="card tight" data-go="supplycart"><p class="card-title">Refaire le dernier approvisionnement</p><p class="card-text">26 000 F • 2 grossistes</p></button>`,
     actions: `<a class="btn" data-go="wholesalecatalog">Voir le catalogue</a>`,
   },
 
@@ -245,8 +242,7 @@ MP.add('boutique', {
         <div class="row-between w100"><p class="card-title" style="width:auto">Quantité</p><div class="stepper"><button data-step="-1" aria-label="Retirer un sac">−</button><span class="val">3</span><button data-step="1" aria-label="Ajouter un sac">+</button></div></div>
         <a class="card-text" data-go="supplycart">3 × 6 000 F = 18 000 F</a>
       </div>
-      <button class="card tight" data-go="supplycart"><p class="card-title">Commander aussi du frais</p><p class="card-text">Coopérative du Frais • 7 000 F</p></button>
-      <button class="card tight" data-go="states-wholesalecatalog"><p class="card-title">États de la liste</p></button>`,
+      <button class="card tight" data-go="supplycart"><p class="card-title">Commander aussi du frais</p><p class="card-text">Coopérative du Frais • 7 000 F</p></button>`,
     actions: `<a class="btn" data-go="supplycart">Voir le panier pro</a>`,
   },
 
@@ -260,8 +256,7 @@ MP.add('boutique', {
       <h2 class="h2">Coopérative du Frais</h2>
       <button class="card tight" data-go="wholesalecatalog"><p class="card-title">Tomates • 10 kg</p><p class="card-text">7 000 F • Minimum 5 000 F atteint</p></button>
       <p class="p">Sous-total : 25 000 F • Livraison : 1 000 F</p>
-      <h2 class="h2">Total • 26 000 F</h2>
-      <button class="card tight" data-go="states-supplycart"><p class="card-title">États de la liste</p></button>`,
+      <h2 class="h2">Total • 26 000 F</h2>`,
     actions: `<a class="btn" data-go="supplypayment">Choisir le paiement</a>`,
   },
 
@@ -313,8 +308,7 @@ MP.add('boutique', {
       <p class="p">Approvisionnement n°A208 • Contrôlez les quantités et l’état avant de confirmer.</p>
       <button class="card tight" data-go="receive"><p class="card-title">Riz • 3 sacs de 25 kg</p><p class="card-text">Reçu : 3 • Conforme</p></button>
       <button class="card tight" data-go="receive"><p class="card-title">Tomates • 10 kg</p><p class="card-text">Reçu : 10 kg • À vérifier</p></button>
-      <button class="card tight" data-go="discrepancy"><p class="card-title">Signaler un écart</p><p class="card-text">Produit manquant ou abîmé</p></button>
-      <a class="card tight" data-go="states-receive"><p class="card-title">États de la liste</p></a>`,
+      <button class="card tight" data-go="discrepancy"><p class="card-title">Signaler un écart</p><p class="card-text">Produit manquant ou abîmé</p></button>`,
     actions: `<a class="btn" data-go="received">Confirmer la réception</a>`,
   },
 
@@ -356,8 +350,7 @@ MP.add('boutique', {
       <a class="card tight" data-go="editprice"><img class="line-thumb" src="assets/img/visuels/riz-sac-56.png" alt="Sac de riz" loading="lazy"><p class="card-title">Riz local • Sac de 5 kg</p><p class="card-text">5 000 F • Disponible : 12 sacs</p></a>
       <a class="card tight" data-go="stockout"><p class="card-title">Tomates fraîches • 1 kg</p><p class="card-text">1 000 F • En rupture</p></a>
       <a class="card tight" data-go="addproduct"><p class="card-title">Ajouter un produit</p></a>
-      <a class="card tight" data-go="hours"><p class="card-title">Horaires et fermeture</p></a>
-      <a class="card tight" data-go="states-products"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="hours"><p class="card-title">Horaires et fermeture</p></a>`,
     actions: `<a class="btn" data-go="addproduct">Ajouter un produit</a>`,
   },
 
@@ -440,8 +433,7 @@ MP.add('boutique', {
       <p class="p">6 paniers • Commission 4 500 F • Net 40 500 F</p>
       <a class="card tight" data-go="basketdetail"><p class="card-title">Panier n°1042 • Produits 7 000 F</p><p class="card-text">Commission 700 F • Net 6 300 F</p></a>
       <a class="card tight" data-go="basketdetail"><p class="card-title">Panier n°1043 • Produits 5 500 F</p><p class="card-text">Commission 550 F • Net 4 950 F</p></a>
-      <a class="card tight" data-go="baskets"><p class="card-title">4 autres paniers • 32 500 F</p><p class="card-text">Commission 3 250 F • Net 29 250 F</p></a>
-      <a class="card tight" data-go="states-sales"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="baskets"><p class="card-title">4 autres paniers • 32 500 F</p><p class="card-text">Commission 3 250 F • Net 29 250 F</p></a>`,
     actions: `<a class="btn" data-go="money">Voir mon solde</a>`,
   },
 
@@ -452,8 +444,7 @@ MP.add('boutique', {
       <h1 class="h1">Vos versements</h1>
       <a class="card tight" data-go="money"><p class="card-title">27 novembre • 40 500 F</p><p class="card-text">À venir • Réf. V-1127 • Orange Money</p></a>
       <a class="card tight" data-go="money"><p class="card-title">20 novembre • 67 500 F</p><p class="card-text">Versé • Réf. V-1120 • +225 07 45 67 89 01</p></a>
-      <a class="card tight" data-go="money"><p class="card-title">13 novembre • 54 000 F</p><p class="card-text">Versé • Réf. V-1113 • +225 07 45 67 89 01</p></a>
-      <a class="card tight" data-go="states-payout"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="money"><p class="card-title">13 novembre • 54 000 F</p><p class="card-text">Versé • Réf. V-1113 • +225 07 45 67 89 01</p></a>`,
     actions: `<a class="btn" data-go="money">Retour à mon argent</a>`,
   },
 
@@ -481,8 +472,7 @@ MP.add('boutique', {
       <a class="back" style="gap:8px;font-size:16px;font-weight:700" data-go="account"><img class="icon" src="assets/icons/boutique/arrow-left.svg" alt="">Retour</a>
       <h1 class="h1">Votre équipe</h1>
       <a class="card tight" data-go="account"><p class="card-title">Fatou Koné • Gérante</p><p class="card-text">Tous les droits • +225 07 45 67 89 01</p></a>
-      <a class="card tight" data-go="addemployee"><p class="card-title">Adama • Employé</p><p class="card-text">Préparation uniquement • +225 05 11 22 33 44</p></a>
-      <a class="card tight" data-go="states-employees"><p class="card-title">États de la liste</p></a>`,
+      <a class="card tight" data-go="addemployee"><p class="card-title">Adama • Employé</p><p class="card-text">Préparation uniquement • +225 05 11 22 33 44</p></a>`,
     actions: `<a class="btn" data-go="addemployee">Ajouter un employé</a>`,
   },
 
@@ -543,8 +533,7 @@ MP.add('boutique', {
       <p class="p">Approvisionnement n°A208 • Contrôlez les quantités et l’état avant de confirmer.</p>
       <button class="card tight" data-go="receive-adjusted"><p class="card-title">Riz • 3 sacs de 25 kg</p><p class="card-text">Reçu : 3 • Conforme</p></button>
       <button class="card tight" data-go="receive-adjusted"><p class="card-title">Tomates • 8 kg</p><p class="card-text">Reçu : 8 kg • À vérifier</p></button>
-      <button class="card tight" data-go="discrepancy"><p class="card-title">Signaler un écart</p><p class="card-text">Produit manquant ou abîmé</p></button>
-      <a class="card tight" data-go="states-receive"><p class="card-title">États de la liste</p></a>`,
+      <button class="card tight" data-go="discrepancy"><p class="card-title">Signaler un écart</p><p class="card-text">Produit manquant ou abîmé</p></button>`,
     actions: `<a class="btn" data-go="received-adjusted">Confirmer la réception</a>`,
   },
 

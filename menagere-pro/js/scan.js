@@ -5,7 +5,7 @@
      1. MP_CONFIG.ocr.endpoint : POST multipart « image » → JSON { lines: [...] } ou { text: "..." }
         (service serveur d'écriture manuscrite ; la clé reste côté serveur) ;
      2. TextDetector du navigateur, quand il existe (Chrome, API expérimentale) ;
-     3. sinon mode démo : lecture simulée, clairement signalée à l'écran.
+     3. sinon : aucune lecture inventée, la personne écrit sa liste (la photo reste jointe).
    Le champ reste libre : le texte lu est AJOUTÉ à la fin, par insertText (Ctrl+Z annule), jamais imposé.
    Replis : caméra refusée ou absente → import / photo d'exemple / écrire ; photo sombre ou floue → reprendre
    ou analyser quand même ; rien lu → reprendre ou écrire. */
@@ -13,7 +13,6 @@
   const MP = window.MP;
   const reduce = () => !!(MP.motion && MP.motion.reduce);
   const SAMPLE = 'assets/img/visuels/SCAN-exemple.jpg';
-  const DEMO_LINES = ['5kg Riz', 'Huile', 'Oignons'];
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -51,10 +50,10 @@
           found.sort((a, b) => a.boundingBox.y - b.boundingBox.y || a.boundingBox.x - b.boundingBox.x);
           return { lines: cleanLines(found.map((f) => f.rawValue)), source: 'appareil' };
         }
-      } catch (_) { /* API présente mais indisponible : on passe à la démo */ }
+      } catch (_) { /* API présente mais indisponible */ }
     }
-    await wait(900);
-    return { lines: cleanLines(DEMO_LINES), source: 'demo' };
+    // aucun service de lecture : rien n'est inventé, la personne écrit sa liste
+    return { lines: [], source: 'aucun' };
   }
 
   // Contrôle rapide sur une miniature : luminosité, contraste, netteté (laplacien)
@@ -267,7 +266,7 @@
         <p class="sc-h">Confirmer les articles détectés</p>
         <p class="sc-p">Décoche ce qui est faux, corrige le texte si besoin. Tu pourras encore tout modifier dans ta liste.</p>
         <div class="sc-rows">${rows}</div>
-        ${result.source === 'demo' ? '<p class="sc-demo">Démo : lecture simulée. Branche un service de lecture dans js/config.js (ocr.endpoint).</p>' : ''}
+        ${result.source === 'aucun' ? '<p class="sc-demo">La lecture automatique n’est pas disponible sur cet appareil. Écris ta liste : la photo reste jointe pour le préparateur.</p>' : ''}
         <div class="sc-actions">
           <button type="button" class="btn" data-sc="add">Ajouter à ma liste</button>
           <button type="button" class="btn secondary" data-sc="retry">Reprendre la photo</button>

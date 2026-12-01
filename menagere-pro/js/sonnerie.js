@@ -145,7 +145,7 @@
   }
   function dismiss() { stopLoop(); queue.shift(); cur = null; hideBanner(() => { if (queue.length) start(queue[0]); }); }
 
-  /* accusé de réception → HQ (temps réel) ; copie locale pour la démo */
+  /* accusé de réception → HQ (temps réel) ; copie locale (journal sur l'appareil) */
   function ack(item, statut) {
     const delaiS = Math.round((Date.now() - item.at) / 1000);
     const data = { role: item.role, commande: item.order, titre: item.title, statut, delaiS, simule: item.simule };
@@ -202,7 +202,7 @@
         <button type="button" class="nt-switch${c.on ? ' on' : ''}" role="switch" aria-checked="${c.on}" data-sn-toggle><span>${c.on ? 'Oui' : 'Non'}</span></button></div>
       <label class="nt-range"><span>Volume</span><input type="range" min="0.1" max="1" step="0.1" value="${c.volume}" data-sn-volume aria-label="Volume de la sonnerie"></label>
       <label class="nt-range"><span>Prévenir l’équipe après</span><select class="input sn-delai" data-sn-delai aria-label="Délai sans réponse">${[30, 60, 120, 300].map((s) => `<option value="${s}"${c.delai === s ? ' selected' : ''}>${s < 60 ? s + ' s' : s / 60 + ' min'}</option>`).join('')}</select></label>
-      <div class="sn-row"><button type="button" class="nt-btn soft" data-sn-test>▶ Tester la sonnerie</button><button type="button" class="nt-btn" data-sn-sim>Simuler réception commande</button></div>
+      <div class="sn-row"><button type="button" class="nt-btn soft" data-sn-test>▶ Tester la sonnerie</button></div>
       ${MP.push ? MP.push.settingsHtml() : ''}
     </section>`;
   }
@@ -260,7 +260,6 @@
     if (t.closest('[data-sn-close]') || (t.classList && t.classList.contains('sn-pop'))) { const p = document.querySelector('.sn-pop'); if (p) { p.classList.remove('in'); setTimeout(() => p.remove(), 200); } return; }
     if (t.closest('[data-sn-toggle]')) { const on = !conf().on; setConf('on', on); if (!on && cur && !cur.cut) cut(); return; }
     if (t.closest('[data-sn-test]')) return test();
-    if (t.closest('[data-sn-sim]')) return simulate();
   });
   document.addEventListener('change', (e) => {
     if (e.target.matches('[data-sn-volume]')) { setConf('volume', +e.target.value); test(); }

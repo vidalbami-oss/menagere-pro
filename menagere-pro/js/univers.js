@@ -15,7 +15,9 @@
     { id: 'preparateur', role: 'preparateur', name: 'Préparateur', slot: 'preparateur', fb: V + 'PHO-10.jpg', pos: 'center 55%', alt: 'Profil Préparateur : préparation des commandes' },
     { id: 'livreur', role: 'livreur', name: 'Livreur', slot: 'livreur', fb: V + 'MOTO.jpg', pos: 'center 60%', alt: 'Profil Livreur : livraison à moto' },
   ];
-  const src = (p) => SLOT + p.slot + '.jpg';
+  // photos du dossier univers/ seulement si elles ont été déposées (UNIVERS_PHOTOS = true) : sinon visuels de la bibliothèque, sans erreur 404
+  const UNIVERS_PHOTOS = false;
+  const src = (p) => (UNIVERS_PHOTOS ? SLOT + p.slot + '.jpg' : p.fb);
   const reduce = () => !!(MP.motion && MP.motion.reduce);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -45,7 +47,7 @@
 
   function render() {
     const web = innerWidth >= 900 && !matchMedia('(display-mode: standalone)').matches
-      ? `<a data-role="operations">Centre opérations (web)</a> · ` : '';
+      ? `<a data-role="operations">Centre opérations (web)</a>` : '';
     return `<div class="pf">
       <section class="pf-ban" aria-roledescription="carrousel" aria-label="Messages Ménagère Pro" style="--every:${EVERY}ms">
         <div class="pf-ban-track" aria-live="off">${MSG.map((m, i) => `<button type="button" class="pf-ban-slide${i ? '' : ' on'}" data-msg="${i}" ${i ? 'aria-hidden="true" tabindex="-1"' : ''} ${m.pf ? `data-pf-go="${m.pf}"` : ''}>
@@ -70,7 +72,7 @@
           <img class="pf-img" src="${src(p)}" data-fb="${p.fb}" alt="${esc(p.alt)}" style="object-position:${p.pos}" decoding="async">
           <span class="pf-name">${esc(p.name)}</span></a>`).join('')}
       </main>
-      <footer class="pf-foot">${web}<a href="#/espaces">Tous les espaces (démo)</a></footer>
+      <footer class="pf-foot">${web}</footer>
     </div>`;
   }
 

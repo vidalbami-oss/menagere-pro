@@ -124,8 +124,7 @@ MP.add('menagere', {
       <div class="field"><label for="m-shops-search">Rechercher</label><input id="m-shops-search" class="input" type="search" placeholder="Boutique ou produit"></div>
       <a class="card" data-go="catalog"><p class="card-title">Marché de Cocody</p><p class="card-text">0,8 km • 7 h–19 h • Note 4,8/5</p></a>
       <a class="card" data-go="catalog"><p class="card-title">Boutique du quartier</p><p class="card-text">1,2 km • 6 h–21 h • Note 4,7/5</p></a>
-      <a class="card" data-go="catalog"><p class="card-title">Le panier frais</p><p class="card-text">1,6 km • 8 h–20 h • Note 4,9/5</p></a>
-      <a class="card" data-go="states-shops"><p class="card-title">États de la liste</p></a>`,
+      <a class="card" data-go="catalog"><p class="card-title">Le panier frais</p><p class="card-text">1,6 km • 8 h–20 h • Note 4,9/5</p></a>`,
     actions: `<a class="btn" data-go="catalog">Ouvrir le marché</a>`,
   },
 
@@ -152,8 +151,7 @@ MP.add('menagere', {
         <div class="stepper"><button data-step="-1">−</button><span class="val" data-unit="kg">2 kg</span><button data-step="1">+</button></div></a>
       <img class="photo" style="height:120px" src="assets/img/visuels/PHO-05.jpg" alt="Sac de riz local">
       <a class="card" data-go="product-rice"><p class="card-title">Riz local • 5 kg • 5 000 F</p>
-        <div class="stepper"><button data-step="-1">−</button><span class="val" data-unit="sac">1 sac</span><button data-step="1">+</button></div></a>
-      <a class="card" data-go="states-catalog"><p class="card-title">États de la liste</p></a>`,
+        <div class="stepper"><button data-step="-1">−</button><span class="val" data-unit="sac">1 sac</span><button data-step="1">+</button></div></a>`,
     actions: `<a class="btn" data-go="cart">Panier • 7 000 F</a>`,
   },
 
@@ -189,8 +187,7 @@ MP.add('menagere', {
       <p class="p">Minimum panier : 5 000 F • atteint</p>
       <p class="h2">Sous-total 7 000 F</p>
       <p class="p">Livraison 500 F</p>
-      <p class="h2">Total 7 500 F</p>
-      <a class="card" data-go="states-cart"><p class="card-title">États de la liste</p></a>`,
+      <p class="h2">Total 7 500 F</p>`,
     actions: `<a class="btn" data-go="slot">Choisir ma livraison</a>`,
   },
 
@@ -338,8 +335,7 @@ MP.add('menagere', {
       <a class="card tight" data-go="product"><img class="line-thumb" src="assets/img/visuels/tomates-panier-56.png" alt="Tomates" loading="lazy"><p class="card-title">Tomates • 2 kg</p><p class="card-text">Marché de Cocody • 2 000 F</p></a>
       <a class="card tight" data-go="product"><img class="line-thumb" src="assets/img/visuels/riz-cuisine-40.png" alt="Sac de riz" loading="lazy"><p class="card-title">Riz local • 5 kg</p><p class="card-text">Boutique du quartier • 5 000 F</p></a>
       <p class="h2">Estimation • 7 500 F</p>
-      <p class="p">Produits 7 000 F + livraison 500 F. Budget 8 000 F respecté. Disponibilité à confirmer.</p>
-      <a class="card tight" data-go="states-estimate"><p class="card-title">États de la liste</p></a>`,
+      <p class="p">Produits 7 000 F + livraison 500 F. Budget 8 000 F respecté. Disponibilité à confirmer.</p>`,
     actions: `<a class="btn" data-go="slot">Confirmer ce panier</a>`,
   },
 

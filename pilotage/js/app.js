@@ -1,5 +1,5 @@
 /* Ménagère Pro HQ · interface : navigation, 7 espaces de pilotage, modales d'inspection et de décision.
-   Lecture seule de PL.db ; chaque événement (app, simulation, décision) déclenche PL.emit('change')
+   Lecture seule de PL.db ; chaque événement (app, décision) déclenche PL.emit('change')
    et la vue courante se redessine sans rechargement (regroupé toutes les 250 ms). */
 (function () {
   const PL = window.PL, db = () => PL.db;
@@ -47,11 +47,9 @@
           <header class="pl-top">
             <div class="pl-search"><input type="search" placeholder="Rechercher (touche /) : nom, commande, commune…" aria-label="Rechercher" autocomplete="off"></div>
             <div class="pl-link" data-link role="status"><i></i><span>Connexion…</span></div>
-            <label class="pl-sim" ${PL.mode === 'backend' ? 'hidden' : ''}><input type="checkbox" ${(window.PILOTAGE_CONFIG || {}).simulation ? 'checked' : ''}><span>Simulation</span></label>
             ${PL.mode === 'backend' && PL.me ? `<div class="pl-user"><span class="pl-user-av" aria-hidden="true">${esc(PL.me.nom.split(/\s+/).map((x) => x[0]).join('').slice(0, 2))}</span><span><b>${esc(PL.me.nom)}</b><small>${esc(PL.me.roleLabel || PL.me.role)}</small></span><button class="pl-mini" data-logout>Se déconnecter</button></div>`
               : `<label class="pl-op">Opérateur <select>${db().operateurs.filter((o) => o.actif).map((o) => `<option${o.nom === operator() ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></label>`}
           </header>
-          ${PL.mode === 'demo' ? `<div class="pl-demo" role="status"><b>Mode démo</b> · ${esc(PL.demoWhy || 'données simulées')} : rien n’est enregistré ni envoyé à l’application. <a href="./">Réessayer la connexion</a></div>` : ''}
           <div class="pl-update" hidden><span>Une nouvelle version de HQ est prête.</span><button class="pl-btn sm" data-update>Mettre à jour</button></div>
           <main class="pl-view" id="pl-view" tabindex="-1"></main>
         </div>
@@ -574,7 +572,7 @@
     const el = $('[data-link]'); if (!el) return;
     el.className = 'pl-link ' + s.status;
     const q = s.outbox ? ` · ${s.outbox} en file` : '';
-    el.querySelector('span').textContent = ({ live: `En direct · ${s.app} appareil${s.app > 1 ? 's' : ''} · ${s.transport.toUpperCase()}`, connecting: 'Connexion au relais…', down: 'Relais injoignable · nouvel essai', offline: 'Hors ligne', off: 'Simulation seule' }[s.status] || s.status) + q;
+    el.querySelector('span').textContent = ({ live: `En direct · ${s.app} appareil${s.app > 1 ? 's' : ''} · ${s.transport.toUpperCase()}`, connecting: 'Connexion au relais…', down: 'Relais injoignable · nouvel essai', offline: 'Hors ligne', off: 'Hors ligne' }[s.status] || s.status) + q;
     el.title = s.last ? `Dernier événement reçu : ${hm(s.last)}` : '';
   }
   function paintPwa(p) {
@@ -611,7 +609,6 @@
     document.addEventListener('change', (e) => {
       if (e.target.matches('[data-rolefilter]')) { roleFilter = e.target.value; render(); }
       if (e.target.matches('[data-audit-op]')) { tab.oOp = e.target.value; render(); }
-      if (e.target.matches('.pl-sim input')) { PL.simulate(e.target.checked); toast(e.target.checked ? 'Simulation activée.' : 'Simulation arrêtée : seul le flux réel s’affiche.'); }
       if (e.target.matches('.pl-op select')) { localStorage.setItem('pl.operator', e.target.value); toast(`Opérateur : ${e.target.value}`); render(); }
     });
     document.addEventListener('input', (e) => { if (e.target.matches('.pl-search input')) { query = e.target.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); render(); } });
@@ -650,7 +647,7 @@
         <label><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>
         <p class="pl-login-err" role="alert"></p>
         <button class="pl-btn" type="submit">Se connecter</button>
-        <p class="pl-login-foot">Accès réservé à l’équipe. Chaque connexion et chaque décision sont tracées.${(window.PILOTAGE_CONFIG || {}).allowDemo === false ? '' : '<br><a href="?demo=1">Ouvrir le mode démo (données simulées)</a>'}</p>
+        <p class="pl-login-foot">Accès réservé à l’équipe. Chaque connexion et chaque décision sont tracées.</p>
       </form></main>`;
     const f = document.querySelector('.pl-login-card');
     f.addEventListener('submit', async (e) => {

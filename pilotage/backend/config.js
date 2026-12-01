@@ -104,6 +104,13 @@ module.exports = {
     WHATSAPP_FROM: env('TWILIO_WHATSAPP_FROM', ''),         // numéro expéditeur WhatsApp enregistré, ex. +2250566544343
     CONTENT_SID: { fr: env('TWILIO_OTP_CONTENT_SID_FR', ''), en: env('TWILIO_OTP_CONTENT_SID_EN', '') }, // HX… (whatsapp/authentication)
   },
+  // codes par e-mail (inscription, connexion) : API Resend (resend.com), domaine expéditeur vérifié
+  EMAIL: {
+    RESEND_API_KEY: env('RESEND_API_KEY', ''),              // secret (re_…)
+    FROM: env('MAIL_FROM', ''),                             // ex. « Ménagère Pro <codes@menagerepro.ci> »
+  },
+  // connexion avec Google (Google Identity Services) : identifiant client OAuth « Application Web »
+  GOOGLE_CLIENT_ID: env('GOOGLE_CLIENT_ID', ''),
   OTP_TTL_MIN: +env('OTP_TTL_MIN', 5),                     // validité d'un code (minutes)
   OTP_MAX_TRIES: +env('OTP_MAX_TRIES', 5),                 // essais par code
   OTP_SENDS_PER_HOUR: +env('OTP_SENDS_PER_HOUR', 5),       // codes envoyés au même numéro par heure
@@ -111,7 +118,6 @@ module.exports = {
   TOKEN_TTL_H: +env('TOKEN_TTL_H', 12),
   ADMIN_EMAIL: env('ADMIN_EMAIL', 'admin@menagerepro.ci'),
   ADMIN_PASSWORD: env('ADMIN_PASSWORD', ''),             // vide : généré et affiché au premier démarrage en développement seulement ; en production, aucun compte créé (backend/admin.js)
-  DEMO_OPERATORS: env('DEMO_OPERATORS', PROD ? '0' : '1') === '1', // opérateurs de démonstration : jamais par défaut en production
   NODE_ENV,
   // conformité : seuils de surveillance anti-blanchiment (francs CFA) et plafonds par niveau KYC
   AML: {

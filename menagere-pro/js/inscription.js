@@ -10,8 +10,9 @@
      Boutiquier  boutique + photo → articles (photo, nom, prix) → récap → dossier soumis
      Préparateur informations → pièces → récap → dossier à l'étude
      Livreur     informations → vidéo de la moto + documents → récap → dossier soumis
-   OTP : MP_CONFIG.otp.sendUrl / verifyUrl si configurés (POST JSON + X-App-Key, code envoyé par WhatsApp via le HQ),
-   sinon code de démonstration affiché à l'écran. */
+   Code (Ménage) : par SMS/WhatsApp ou par e-mail, envoyé et vérifié par le HQ (MP_CONFIG.otp, sinon le HQ relié :
+   /api/otp/send et /api/otp/verify, en-tête X-App-Key). Aucun code n'est jamais tiré ni validé sur le téléphone.
+   Connexion avec Google (MP_CONFIG.google.clientId, version web) : adresse vérifiée par le HQ, pas de code à saisir. */
 (function () {
   const MP = window.MP;
   const reduce = () => !!(MP.motion && MP.motion.reduce);
@@ -136,18 +137,22 @@
   /* ---------- Étapes ---------- */
   const STEPS = {
     identite: () => `<h2 class="ins-h">Faisons connaissance</h2>
+      ${S.data.googleOk ? `<p class="ins-note ok ins-google-ok">✓ Connecté avec Google : <b>${esc(S.data.email)}</b>. <button type="button" class="ins-link" data-google-out>Changer</button></p>`
+        : googleReady() ? '<div class="ins-google" data-google></div><p class="ins-or"><span>ou</span></p>' : ''}
       <div class="ins-two">${input('nom', 'Nom', { ac: 'family-name' })}${input('prenom', 'Prénom', { ac: 'given-name' })}</div>
-      ${input('email', 'E-mail', { type: 'email', ac: 'email', optional: true, ph: 'awa@exemple.ci' })}
+      ${S.data.googleOk ? '' : input('email', 'E-mail', { type: 'email', ac: 'email', optional: S.data.canal !== 'E-mail', ph: 'awa@exemple.ci' })}
       ${select('ville', 'Ville', VILLES)}
       ${input('tel', 'Numéro de téléphone', { type: 'tel', mode: 'numeric', ac: 'tel-national', prefix: '+225', ph: '07 12 34 56 78' })}
-      <p class="ins-note ok">Pas de mot de passe : tu reçois un code par ${otpCanal()} sur ce numéro, c’est tout.</p>`,
-    otp: () => `<h2 class="ins-h">Entre le code reçu</h2>
-      <p class="ins-p">Code à 6 chiffres envoyé au <b>+225 ${esc(fmtTel(S.data.tel))}</b>. <button type="button" class="ins-link" data-go-step="0">Modifier</button></p>
+      ${S.data.googleOk ? '<p class="ins-note ok">Pas de code à recevoir : Google a déjà vérifié ton adresse.</p>' : `${chips('canal', 'Recevoir mon code par', [otpCanal(), 'E-mail'])}
+      <p class="ins-note ok">Pas de mot de passe : tu reçois un code ${S.data.canal === 'E-mail' ? 'par e-mail' : 'par ' + otpCanal() + ' sur ce numéro'}, c’est tout.</p>`}`,
+    otp: () => S.data.googleOk ? `<h2 class="ins-h">Dernière étape</h2>
+      <p class="ins-p">Ton adresse <b>${esc(S.data.email)}</b> est vérifiée par Google. Accepte les conditions pour créer ton compte.</p>
+      ${cguField()}` : `<h2 class="ins-h">Entre le code reçu</h2>
+      <p class="ins-p">Code à 6 chiffres envoyé ${byMail() ? `à <b>${esc(S.data.email)}</b>` : `au <b>+225 ${esc(fmtTel(S.data.tel))}</b>`}. <button type="button" class="ins-link" data-go-step="0">Modifier</button></p>
       <div class="ins-otp" role="group" aria-label="Code à 6 chiffres">${[0, 1, 2, 3, 4, 5].map((i) => `<input class="ins-otp-d" inputmode="numeric" autocomplete="${i ? 'off' : 'one-time-code'}" maxlength="1" aria-label="Chiffre ${i + 1}" style="--i:${i}">`).join('')}</div>
       <p class="ins-err ins-otp-err" aria-live="polite"></p>
-      <p class="ins-demo" hidden></p>
       <p class="ins-small"><button type="button" class="ins-link" data-resend disabled>Renvoyer le code</button> <span class="ins-timer"></span></p>
-      <div class="ins-field" data-f="consentCgu"><label class="ins-check"><input type="checkbox" name="consentCgu" ${S.data.consentCgu ? 'checked' : ''}><span>J’accepte les <a href="legal/cgu.html" target="_blank" rel="noopener">conditions générales d’utilisation</a> et la <a href="legal/confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label><p class="ins-err" aria-live="polite"></p></div>`,
+      ${cguField()}`,
 
     confirmer: () => `<div class="ins-confirm">
       <h2 class="ins-h">Tu veux t’inscrire en tant que Grossiste&nbsp;?</h2>
@@ -266,7 +271,7 @@
     const d = S.data, e = {};
     const need = (k, msg) => { if (!String(d[k] || '').trim()) e[k] = msg || 'À renseigner'; };
     const file = (k, msg) => { if (!S.files[k]) e[k] = msg || 'Ajoute ce document'; };
-    if (step === 'identite') { need('nom'); need('prenom'); need('ville', 'Choisis ta ville'); if (!telOk(d.tel)) e.tel = 'Numéro à 10 chiffres (ex. 07 12 34 56 78)'; if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Adresse e-mail invalide'; }
+    if (step === 'identite') { need('nom'); need('prenom'); need('ville', 'Choisis ta ville'); if (!telOk(d.tel)) e.tel = 'Numéro à 10 chiffres (ex. 07 12 34 56 78)'; if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Adresse e-mail invalide'; if (!d.googleOk && d.canal === 'E-mail' && !d.email) e.email = 'Indique ton e-mail pour recevoir le code'; if (!d.googleOk && !d.canal) e.canal = 'Choisis comment recevoir ton code'; }
     if (step === 'entreprise') { need('raison'); need('responsable'); if (!telOk(d.tel)) e.tel = 'Numéro à 10 chiffres'; need('commune', 'Choisis ta commune'); if (!d.adresse && !d.geo) e.adresse = 'Indique un repère ou utilise ta position'; }
     if (step === 'documents') file('id_doc', 'La pièce d’identité est demandée');
     if (step === 'boutique') { need('boutique'); need('gerant'); if (!telOk(d.tel)) e.tel = 'Numéro à 10 chiffres'; need('commune', 'Choisis ta commune'); file('photo_boutique', 'Ajoute une photo de ta boutique'); }
@@ -289,7 +294,7 @@
       if (S.id === 'grossiste' || S.id === 'boutiquier') need('fonds', 'Choisis une réponse');
       if (!d.consentKyc) e.consentKyc = 'Coche la case pour continuer';
     }
-    if (step === 'otp' && !d.otpOk) e.otp = 'Entre le code reçu par ' + otpCanal();
+    if (step === 'otp' && !d.otpOk && !d.googleOk) e.otp = 'Entre le code reçu par ' + otpCanal();
     if (step === 'recap' && !d.atteste) e.atteste = 'Coche la case pour envoyer ton dossier';
     // consentement actif aux CGU et à la confidentialité (case non pré-cochée), à l'étape finale de chaque parcours
     if ((step === 'otp' || step === 'recap') && !d.consentCgu) e.consentCgu = 'Coche la case pour accepter les conditions et créer ton compte';
@@ -316,20 +321,49 @@
   // en-têtes du HQ : clé du canal application, la même que js/sync.js (« dev-app-key » en local, sinon pilotage.appKey)
   const otpHeaders = () => ({ 'Content-Type': 'application/json', 'X-App-Key': (MP.sync && MP.sync.key) || (window.MP_CONFIG && window.MP_CONFIG.pilotage && window.MP_CONFIG.pilotage.appKey) || '' });
   const otpPhone = () => '+225' + String(S.data.tel).replace(/\D/g, '');
+  const byMail = () => S.data.canal === 'E-mail' && !!S.data.email;
+  const otpWho = () => (byMail() ? { email: String(S.data.email).trim() } : { phone: otpPhone() });
+  // adresses du service des codes : MP_CONFIG.otp, sinon le HQ relié (js/sync.js)
+  const hq = () => (MP.sync && MP.sync.enabled && MP.sync.base) || '';
+  const otpUrl = (k) => otpCfg()[k] || (hq() ? hq() + (k === 'sendUrl' ? '/api/otp/send' : '/api/otp/verify') : '');
+  const cguField = () => `<div class="ins-field" data-f="consentCgu"><label class="ins-check"><input type="checkbox" name="consentCgu" ${S.data.consentCgu ? 'checked' : ''}><span>J’accepte les <a href="legal/cgu.html" target="_blank" rel="noopener">conditions générales d’utilisation</a> et la <a href="legal/confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>.</span></label><p class="ins-err" aria-live="polite"></p></div>`;
+
+  /* ---------- Connexion avec Google (Google Identity Services, version web) ----------
+     MP_CONFIG.google.clientId : identifiant client OAuth « Application Web » (le même que GOOGLE_CLIENT_ID du HQ).
+     Le jeton reçu est vérifié par le HQ (POST /api/auth/google) : seule une adresse vérifiée par Google est acceptée.
+     Absent dans l'APK Android : Google refuse la connexion dans une vue web intégrée (il faut le module natif). */
+  const gid = () => (window.MP_CONFIG && window.MP_CONFIG.google && window.MP_CONFIG.google.clientId) || '';
+  const googleReady = () => !!gid() && !!hq() && !window.Capacitor;
+  let gisP = null;
+  const loadGis = () => gisP || (gisP = new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = () => { gisP = null; ko(new Error('gis')); }; document.head.appendChild(sc); }));
+  async function mountGoogle() {
+    const el = S.root.querySelector('[data-google]'); if (!el) return;
+    try { await loadGis(); } catch (_) { el.innerHTML = '<p class="ins-small">Connexion Google indisponible pour le moment.</p>'; return; }
+    google.accounts.id.initialize({ client_id: gid(), callback: onGoogle, ux_mode: 'popup', context: 'signup' });
+    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: 'fr', width: Math.min(400, el.clientWidth || 320) });
+  }
+  async function onGoogle(res) {
+    try {
+      const r = await fetch(hq() + '/api/auth/google', { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ credential: res.credential }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) { MP.toast && MP.toast(j.error ? 'Google : ' + j.error : 'Connexion Google impossible'); return; }
+      Object.assign(S.data, { googleOk: true, email: j.email, prenom: S.data.prenom || j.prenom, nom: S.data.nom || j.nom, canal: 'E-mail' });
+      save(); paintStep(0); MP.toast && MP.toast('Connecté avec Google');
+    } catch (_) { MP.toast && MP.toast('Pas de connexion : réessaie'); }
+  }
   async function sendOtp() {
     const c = otpCfg();
     S.otp = { code: null, tries: 0, at: Date.now() };
-    if (c.sendUrl) {
+    const sendUrl = otpUrl('sendUrl');
+    if (sendUrl) {
       const err = S.root.querySelector('.ins-otp-err');
       let msg = '';
       try {
-        const r = await fetch(c.sendUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ phone: otpPhone(), lang: (document.documentElement.lang || 'fr').slice(0, 2) }) });
+        const r = await fetch(sendUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify(Object.assign(otpWho(), { lang: (document.documentElement.lang || 'fr').slice(0, 2) })) });
         if (!r.ok) { const j = await r.json().catch(() => ({})); msg = (j.error ? j.error.charAt(0).toUpperCase() + j.error.slice(1) : 'Envoi du code impossible') + '.'; }
       } catch (e) { console.warn('[otp] envoi', e); msg = 'Pas de connexion : le code n’a pas pu être envoyé. Réessaie.'; }
       if (err) err.textContent = msg;
-    } else S.otp.code = String(Math.floor(100000 + Math.random() * 900000));
-    const demo = S.root.querySelector('.ins-demo');
-    if (demo && S.otp.code) { demo.hidden = false; demo.innerHTML = `Démo : aucun SMS n’est envoyé. Ton code est <b>${S.otp.code.replace(/(\d{3})/, '$1 ')}</b>.`; demo.classList.remove('in'); void demo.offsetWidth; demo.classList.add('in'); }
+    } else { const err = S.root.querySelector('.ins-otp-err'); if (err) err.textContent = 'L’envoi des codes n’est pas disponible pour le moment. Réessaie plus tard' + (googleReady() ? ' ou continue avec Google.' : '.'); }
     let left = 30; const btn = S.root.querySelector('[data-resend]'), t = S.root.querySelector('.ins-timer');
     if (!btn) return; btn.disabled = true;
     clearInterval(S.otpTimer);
@@ -338,15 +372,15 @@
   }
   async function checkOtp(code) {
     const c = otpCfg();
-    if (c.verifyUrl) {
+    const verifyUrl = otpUrl('verifyUrl');
+    if (verifyUrl) {
       try {
-        const r = await fetch(c.verifyUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ phone: otpPhone(), code }) });
+        const r = await fetch(verifyUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify(Object.assign(otpWho(), { code })) });
         if (r.status === 410 || r.status === 429) S.otp.tries = 4; // code expiré ou essais épuisés côté serveur : « Trop d’essais »
         return r.ok;
       } catch (_) { return false; }
     }
-    await wait(reduce() ? 0 : 350);
-    return code === S.otp.code;
+    return false; // aucun service de codes : jamais de validation locale
   }
   function bindOtp(body) {
     const ds = [...body.querySelectorAll('.ins-otp-d')], err = body.querySelector('.ins-otp-err'), box = body.querySelector('.ins-otp');
@@ -405,8 +439,8 @@
     S.root.querySelectorAll('.ins-steps li').forEach((li, i) => { li.classList.toggle('done', i < S.step); li.classList.toggle('on', i === S.step); li.setAttribute('aria-current', i === S.step ? 'step' : 'false'); });
     const name = flow.steps[S.step];
     const btn = S.root.querySelector('.ins-next'), act = S.root.querySelector('.ins-action');
-    act.hidden = name === 'otp' || name === 'confirmer';
-    btn.textContent = name === 'recap' ? 'Envoyer mon dossier' : name === 'identite' ? 'Recevoir mon code' : 'Continuer';
+    act.hidden = (name === 'otp' && !S.data.googleOk) || name === 'confirmer';
+    btn.textContent = name === 'recap' ? 'Envoyer mon dossier' : name === 'identite' ? (S.data.googleOk ? 'Continuer' : 'Recevoir mon code') : name === 'otp' ? 'Créer mon compte' : 'Continuer';
   }
   function paintStep(dir) {
     const flow = FLOWS[S.id], name = flow.steps[S.step], body = S.root.querySelector('.ins-body');
@@ -415,7 +449,8 @@
     body.classList.remove('in'); void body.offsetWidth; body.classList.add('in');
     body.querySelectorAll('[data-up]').forEach(paintUpload);
     paintSteps();
-    if (name === 'otp') { bindOtp(body); sendOtp(); }
+    if (name === 'otp' && !S.data.googleOk) { bindOtp(body); sendOtp(); }
+    if (name === 'identite') mountGoogle();
     if (name === 'documents') paintRccm();
   }
   function paintRccm() {
@@ -546,7 +581,7 @@
       if (t.closest('[data-back]')) { e.preventDefault(); if (history.state && history.state.ins) history.back(); else location.hash = '#/'; return; }
       const gs = t.closest('[data-go-step]'); if (gs) { e.preventDefault(); history.back(); return; }
       const chip = t.closest('[data-chip]');
-      if (chip) { S.data[chip.dataset.chip] = chip.dataset.val; save(); chip.parentElement.querySelectorAll('.ins-chip').forEach((c) => { const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); }); const f = chip.closest('.is-bad'); if (f) { f.classList.remove('is-bad'); f.querySelector('.ins-err').textContent = ''; } if (chip.dataset.chip === 'vehicule' || chip.dataset.chip === 'ppe') paintStep(0); return; }
+      if (chip) { S.data[chip.dataset.chip] = chip.dataset.val; save(); chip.parentElement.querySelectorAll('.ins-chip').forEach((c) => { const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-checked', on); }); const f = chip.closest('.is-bad'); if (f) { f.classList.remove('is-bad'); f.querySelector('.ins-err').textContent = ''; } if (['vehicule', 'ppe', 'canal'].includes(chip.dataset.chip)) paintStep(0); return; }
       const rm = t.closest('[data-rm]');
       if (rm) { const k = rm.dataset.rm; if (S.files[k]) URL.revokeObjectURL(S.files[k].url); delete S.files[k]; paintUpload(rm.closest('[data-up]')); onChange(); return; }
       if (t.closest('[data-add-art]')) {
@@ -563,6 +598,7 @@
       }
       if (t.closest('[data-resend]')) { const ds = box.querySelectorAll('.ins-otp-d'); ds.forEach((d) => (d.value = '')); box.querySelector('.ins-otp-err').textContent = ''; sendOtp(); ds[0].focus(); MP.toast && MP.toast('Nouveau code envoyé'); return; }
       if (t.closest('[data-geo]')) { locate(t.closest('[data-geo]')); }
+      if (t.closest('[data-google-out]')) { delete S.data.googleOk; S.data.email = ''; save(); paintStep(0); }
     });
     box.querySelector('.ins-body').addEventListener('submit', (e) => { e.preventDefault(); go(+1); });
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox]):not(.ins-otp-d)') && !e.target.list) { e.preventDefault(); go(+1); } });

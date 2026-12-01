@@ -1,6 +1,6 @@
 /* Ménagère Pro HQ · connexion au back-end (server.js) et repli en mode démo.
    Démarrage :
-     1. GET /api/health → back-end joignable ? sinon (ou ?demo=1) : MODE DÉMO, données simulées, bandeau clair ;
+     1. GET /api/health → back-end joignable ? sinon écran « Serveur indisponible » avec « Réessayer » (jamais de données fictives) ;
      2. jeton opérateur (sessionStorage) → GET /api/me ; absent ou expiré → écran de connexion ;
      3. GET /api/state → remplace PL.db (données réelles, filtrées par le périmètre de l'opérateur) ;
      4. flux temps réel : ticket signé (60 s, usage unique) puis SSE /api/stream?ticket=…&after=<seq>
@@ -30,19 +30,17 @@
     return { status: r.status, ok: r.ok, body: body || {} };
   }
   PL.api = api;
-  const can = (perm, profil) => { const P = (PL.me && PL.me.permissions) || []; return PL.mode === 'demo' || P.includes('*') || P.includes(perm) || (profil && P.includes(`${perm}:${profil}`)); };
+  const can = (perm, profil) => { const P = (PL.me && PL.me.permissions) || []; return P.includes('*') || P.includes(perm) || (profil && P.includes(`${perm}:${profil}`)); };
   PL.can = can;
-  PL.inScope = (profil) => PL.mode === 'demo' || !PL.me || PL.me.espaces.includes('*') || !profil || PL.me.espaces.includes(profil);
+  PL.inScope = (profil) => !PL.me || PL.me.espaces.includes('*') || !profil || PL.me.espaces.includes(profil);
 
   /* ---------- Démarrage ---------- */
   async function boot() {
-    if (cfg.allowDemo === false) {
-      // version publiée : aucune donnée fictive, jamais
-      if (base == null) return PL.emit('offline', { why: 'Aucun serveur HQ n’est configuré pour cette interface (HQ_API_URL).' });
-    } else if (base == null || /[?&]demo=1/.test(location.search)) return demo('Mode démo demandé');
+    // aucune donnée fictive, jamais : sans serveur, écran d'erreur avec « Réessayer »
+    if (base == null) return PL.emit('offline', { why: 'Aucun serveur HQ n’est configuré pour cette interface (HQ_API_URL).' });
     try { const h = await fetch(base + '/api/health', { cache: 'no-store' }); if (!h.ok) throw new Error(h.status); }
-    catch (_) { return cfg.allowDemo === false ? PL.emit('offline', { why: 'Le serveur HQ ne répond pas. Vérifie ta connexion ; si le problème continue, le serveur est peut-être en cours de redémarrage.' }) : demo('Back-end injoignable'); }
-    PL.mode = 'backend'; PL.simulate(false);
+    catch (_) { return PL.emit('offline', { why: 'Le serveur HQ ne répond pas. Vérifie ta connexion ; si le problème continue, le serveur est peut-être en cours de redémarrage.' }); }
+    PL.mode = 'backend';
     PL.loadState({}); // aucune donnée simulée en mode connecté
 
     if (!token) return PL.emit('need-login', {});
@@ -53,11 +51,6 @@
     await refresh(); connect();
   }
   PL.boot = boot;
-  function demo(why) {
-    PL.mode = 'demo'; state.transport = 'démo'; set('off');
-    PL.emit('mode', { mode: 'demo', why });
-    PL.simulate(!!cfg.simulation);
-  }
   PL.login = async (email, password) => {
     const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     if (!r.ok) return r.body.error || 'Connexion impossible';

@@ -127,7 +127,6 @@ MP.add('grossiste', {
       <div class="filters">
         <a class="btn" data-go="order">T-08 · Cocody · 14</a>
         <a class="btn secondary" data-go="order">T-12 · Yopougon · 16</a>
-        <a class="btn secondary" data-go="state-orders">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">42 commandes · regroupées par tournée</p>
@@ -259,7 +258,6 @@ MP.add('grossiste', {
       <div class="filters">
         <a class="btn" data-go="import">Importer Excel</a>
         <a class="btn secondary" data-go="schedule">Jours de livraison</a>
-        <a class="btn secondary" data-go="state-catalog">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">124 produits · 4 ruptures</p>
@@ -375,7 +373,6 @@ MP.add('grossiste', {
       <div class="filters">
         <a class="btn secondary" data-go="inactive">Sans commande · 14 jours</a>
         <a class="btn secondary" data-go="shops-filter">Quartier : tous</a>
-        <a class="btn secondary" data-go="state-shops">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">104 boutiques · vos clientes uniquement</p>
@@ -418,7 +415,6 @@ MP.add('grossiste', {
       <div class="filters">
         <a class="btn secondary" data-go="statements-filter">Novembre 2026</a>
         <a class="btn" data-go="export">Exporter Excel / PDF</a>
-        <a class="btn secondary" data-go="state-statements">États de la liste</a>
       </div>
       <div class="panel pale">Ventes du mois : 28 600 000 F · Commission : à définir contractuellement · Prochain versement : 30 novembre.</div>
       <div class="panel">
@@ -448,7 +444,6 @@ MP.add('grossiste', {
     html: `
       <div class="filters">
         <a class="btn" data-go="add">Ajouter un vendeur</a>
-        <a class="btn secondary" data-go="state-team">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">Accès à votre entreprise</p>
@@ -599,28 +594,6 @@ MP.add('grossiste', {
       <div class="page-title"><h1>Comment pouvons-nous vous aider ?</h1></div>
       <p class="lead t-deep" style="line-height:24px">Commande : ouvrez le détail puis ajustez la quantité. Catalogue : importez le modèle Excel. Dossier refusé : remplacez la pièce indiquée. Assistance : +225 27 22 44 80 10.</p>
       <div class="filters" style="padding:8px 0"><a class="btn" data-go="account">Retour</a></div>`,
-  },
-
-  /* États de liste (sans barre latérale) */
-  'state-orders': {
-    node: '5:34891', title: 'Commandes du jour · États de la liste', pageTitle: false, side: false,
-    html: grossisteListStates('orders', 'Commandes du jour · États de la liste'),
-  },
-  'state-catalog': {
-    node: '5:35063', title: 'Votre catalogue de gros · États de la liste', pageTitle: false, side: false,
-    html: grossisteListStates('catalog', 'Votre catalogue de gros · États de la liste'),
-  },
-  'state-shops': {
-    node: '5:35236', title: 'Vos boutiques clientes · États de la liste', pageTitle: false, side: false,
-    html: grossisteListStates('shops', 'Vos boutiques clientes · États de la liste'),
-  },
-  'state-team': {
-    node: '5:35396', title: 'Votre équipe commerciale · États de la liste', pageTitle: false, side: false,
-    html: grossisteListStates('team', 'Votre équipe commerciale · États de la liste'),
-  },
-  'state-statements': {
-    node: '5:35545', title: 'Ventes et versements · États de la liste', pageTitle: false, side: false,
-    html: grossisteListStates('statements', 'Ventes et versements · États de la liste'),
   },
 
   /* Variantes ajoutées */

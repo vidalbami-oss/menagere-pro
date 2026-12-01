@@ -198,8 +198,7 @@ MP.add('livreur', {
         <p class="fcard-text">Livraison · 11:50<br>Portail bleu, près de la pharmacie</p>
         <span class="badge green">En route</span>
       </a>
-      <a class="btn secondary" data-go="15-map">Voir la carte schématique</a>
-      <a class="btn secondary" data-go="states-tour">États de la liste</a>`,
+      <a class="btn secondary" data-go="15-map">Voir la carte schématique</a>`,
     actions: `<a class="btn" data-go="16-collect">Aller à la collecte</a>`,
   },
 
@@ -231,8 +230,7 @@ MP.add('livreur', {
         <p class="fcard-title">583204</p>
         <p class="fcard-text">Code collecte à montrer au responsable. Ne pas partager le code SMS.</p>
       </div>
-      <a class="btn secondary" data-go="16-retail">Exemple : collecte boutique</a>
-      <a class="btn secondary" data-go="states-parcels">États de la liste</a>`,
+      <a class="btn secondary" data-go="16-retail">Exemple : collecte boutique</a>`,
     actions: `<a class="btn" data-go="17-collected">Confirmer les colis reçus</a>`,
   },
 
@@ -248,8 +246,7 @@ MP.add('livreur', {
       <div class="fcard">
         <p class="fcard-title">583204</p>
         <p class="fcard-text">Montrer ce code à la boutique assignée. Aucun accès aux autres clients.</p>
-      </div>
-      <a class="btn secondary" data-go="states-retail">États de la liste</a>`,
+      </div>`,
     actions: `<a class="btn" data-go="17-collected">Confirmer les colis reçus</a>`,
   },
 
@@ -393,8 +390,7 @@ MP.add('livreur', {
         <span class="badge deep">Livrée</span>
       </div>
       <a class="btn secondary" data-go="28-week">Cette semaine</a>
-      <a class="btn secondary" data-go="29-history">Historique des paiements</a>
-      <a class="btn secondary" data-go="states-earnings">États de la liste</a>`,
+      <a class="btn secondary" data-go="29-history">Historique des paiements</a>`,
     actions: `<a class="btn" data-go="11-home-earned">Revenir à l’accueil</a>`,
   },
 
@@ -405,8 +401,7 @@ MP.add('livreur', {
       <div class="fcard">
         <p class="fcard-title">9 000 F CFA</p>
         <p class="fcard-text">Lun. 3 000 · Mar. 3 000<br>Mer. 1 500 · Jeu. 1 500<br>6 tournées réussies</p>
-      </div>
-      <a class="btn secondary" data-go="states-week">États de la liste</a>`,
+      </div>`,
     actions: `<a class="btn" data-go="29-history">Voir les paiements</a>`,
   },
 
@@ -423,8 +418,7 @@ MP.add('livreur', {
         <p class="fcard-title">1 500 F CFA en attente</p>
         <p class="fcard-text">26 novembre · prochaine paie le 27</p>
         <span class="badge orange">À confirmer</span>
-      </div>
-      <a class="btn secondary" data-go="states-history">États de la liste</a>`,
+      </div>`,
     actions: `<a class="btn" data-go="27-earnings">Voir les gains du jour</a>`,
   },
 

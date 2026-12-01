@@ -78,7 +78,6 @@ MP.add('operations', {
       <div class="filters">
         <a class="btn secondary" data-go="routes-map">Carte des tournées</a>
         <a class="btn secondary" data-go="districts">Quartier : tous</a>
-        <a class="btn secondary" data-go="state-routes">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">18 tournées en cours</p>
@@ -165,7 +164,6 @@ MP.add('operations', {
     html: `
       <div class="filters">
         <a class="btn secondary" data-go="alerts-filter">Toutes les priorités</a>
-        <a class="btn secondary" data-go="state-alerts">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">6 alertes ouvertes</p>
@@ -232,7 +230,6 @@ MP.add('operations', {
       </div>
       <div class="filters">
         <a class="btn" data-go="order">Rechercher</a>
-        <a class="btn secondary" data-go="state-orders">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">214 commandes aujourd’hui</p>
@@ -324,7 +321,6 @@ MP.add('operations', {
     html: `
       <div class="filters">
         <a class="btn" data-go="district">Ouvrir un quartier</a>
-        <a class="btn secondary" data-go="state-districts">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">Zones desservies</p>
@@ -404,7 +400,6 @@ MP.add('operations', {
         <a class="btn secondary" data-go="validation-shop">Boutiques · 12</a>
         <a class="btn secondary" data-go="documents">Grossistes · 4</a>
         <a class="btn secondary" data-go="validation-courier">Livreurs / préparateurs</a>
-        <a class="btn secondary" data-go="state-validation">États de la liste</a>
       </div>
       <div class="panel">
         <p class="panel-title">28 dossiers à examiner</p>
@@ -633,33 +628,6 @@ MP.add('operations', {
       <div class="filters">
         <a class="btn" data-go="validation">Retour</a>
       </div>`,
-  },
-
-  /* États des listes (sans barre latérale) */
-  'state-routes': {
-    node: '5:36893', title: 'Tournées en direct · États de la liste', side: false,
-    html: `
-      <p class="p t-deep">Vue des quatre états de cette liste · démonstration</p>${opsStateCards('routes')}`,
-  },
-  'state-alerts': {
-    node: '5:37069', title: 'Alertes à traiter · États de la liste', side: false,
-    html: `
-      <p class="p t-deep">Vue des quatre états de cette liste · démonstration</p>${opsStateCards('alerts')}`,
-  },
-  'state-orders': {
-    node: '5:37232', title: 'Toutes les commandes · États de la liste', side: false,
-    html: `
-      <p class="p t-deep">Vue des quatre états de cette liste · démonstration</p>${opsStateCards('orders')}`,
-  },
-  'state-districts': {
-    node: '5:37408', title: 'Quartiers et créneaux · États de la liste', side: false,
-    html: `
-      <p class="p t-deep">Vue des quatre états de cette liste · démonstration</p>${opsStateCards('districts')}`,
-  },
-  'state-validation': {
-    node: '5:37571', title: 'Validation des comptes · États de la liste', side: false,
-    html: `
-      <p class="p t-deep">Vue des quatre états de cette liste · démonstration</p>${opsStateCards('validation')}`,
   },
 
   /* Dossiers par rôle : boutique, livreur, préparateur */

@@ -19,11 +19,20 @@ window.MP_CONFIG = {
     endpoint: '',
   },
   /* Codes de vérification (inscription) envoyés par le HQ (pilotage/backend/otp.js, pilotage/OTP-WHATSAPP.md) :
-     SMS Orange (OTP_PROVIDER=orange) ou WhatsApp (twilio, meta). URLs vides = code de démonstration affiché à l'écran.
+     SMS Orange (OTP_PROVIDER=orange), WhatsApp (twilio, meta) ou e-mail (RESEND_API_KEY). URLs vides = le HQ relié (pilotage.endpoint).
      Une fois le fournisseur configuré sur le HQ :
        sendUrl: 'https://menagere-pro-hq.vercel.app/api/otp/send', verifyUrl: 'https://menagere-pro-hq.vercel.app/api/otp/verify'
      sendUrl : POST { phone, lang }   verifyUrl : POST { phone, code } → 200 si le code est bon (en-tête X-App-Key = pilotage.appKey).
      canal : mot affiché à l'utilisateur (« SMS » avec Orange, « WhatsApp » avec Twilio ou Meta). */
+  /* Connexion avec Google (inscription Ménage, version web) : identifiant client OAuth « Application Web »
+     (console.cloud.google.com › Identifiants), le même que GOOGLE_CLIENT_ID du HQ. Vide = bouton masqué. */
+  /* Assistance : numéro appelé par le bouton « Appeler l’assistance » (vide = message « bientôt disponible »). */
+  assistance: {
+    tel: '',
+  },
+  google: {
+    clientId: '',
+  },
   otp: {
     sendUrl: '',
     verifyUrl: '',

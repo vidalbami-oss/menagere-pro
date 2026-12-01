@@ -13,7 +13,7 @@
   --rouge: #c0392b;         /* Rouge (variable Figma) */
   --rouge-pale: #fdecea;
   --font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --toolbar-h: 52px;
+  --toolbar-h: 0px;
 }
 
 * { box-sizing: border-box; }
@@ -71,7 +71,7 @@ h1, h2, h3 { margin: 0; }
 /* Real phone: the app takes the whole screen */
 @media (max-width: 520px) {
   .toolbar { height: 44px; padding: 0 8px; gap: 6px; }
-  :root { --toolbar-h: 44px; }
+  :root { --toolbar-h: 0px; }
   .toolbar .tb-space, .toolbar .tb-hide-sm { display: none; }
   .stage { padding: var(--toolbar-h) 0 0; }
   .device { width: 100vw; height: calc(100dvh - var(--toolbar-h)); border-radius: 0; box-shadow: none; zoom: 1; }

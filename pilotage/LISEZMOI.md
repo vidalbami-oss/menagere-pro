@@ -15,7 +15,7 @@ node server.js --dev
 - **Adresse** : http://localhost:5180
 - **Base locale** : sans `DATABASE_URL`, la base est PGlite, dans `data/pglite/` (même dialecte SQL que la production). `DB_MEMORY=1` : base en mémoire, effacée à l'arrêt. L'ancienne base `data/hq.sqlite` n'est plus lue.
 - **Premier démarrage** : en développement, les comptes opérateurs sont affichés une seule fois dans la console (voir `ADMIN_PASSWORD` et `DEMO_OPERATORS`). En production, aucun mot de passe n'est jamais affiché (voir « En ligne »).
-- **Mode démo** : `?demo=1`, ou automatiquement si le serveur ne répond pas. Les données sont simulées et un bandeau l'indique clairement.
+- **Sans serveur** : l'interface affiche « Serveur indisponible » avec un bouton « Réessayer ». Aucune donnée fictive n'est jamais affichée.
 - **Tests** : `node tools/e2e.js` (serveur local, base en mémoire) ; contre un déploiement, voir l'en-tête du fichier.
 
 ## Architecture
@@ -187,7 +187,7 @@ curl -X POST http://localhost:5180/api/decisions -H "Authorization: Bearer $TOKE
 
 Voir `.env.example` : `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN`, `CRON_SECRET`, `PORT`, `DATA_DIR`, `MAX_UPLOAD_MB`, `SERVER_SECRET`, `CORS_ORIGINS`, `APP_KEY`, `WEBHOOK_SECRET`, `APP_WEBHOOK_URL`, `APP_WEBHOOK_SECRET`, `TOKEN_TTL_H`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_OPERATORS`, quotas de pièces (`UPLOAD_*`) et bouclier (`TRUST_PROXY`, `LOGIN_MAX_FAILS`, `LOCK_MINUTES`, `BAN_STRIKES`, `BAN_MINUTES`, `API_RATE_PER_MIN`, `SECURITY_ALLOWLIST`, `SECURITY_ALERT_WEBHOOK_URL`, `SECURITY_ALERT_WEBHOOK_SECRET`, `SECURITY_ALERT_MIN`).
 
-Le serveur est en mode production par défaut : sans `NODE_ENV=development` (ou `node server.js --dev`), il refuse de démarrer sans vraie `APP_KEY`. En local : `node server.js --dev` (clé `dev-app-key`, opérateurs de démonstration). En production, il refuse aussi `CORS_ORIGINS=*`, la clé `APP_KEY` par défaut, et `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file). Sur Vercel s'ajoutent `SERVER_SECRET` (32 caractères minimum, le même pour toutes les instances), `DATABASE_URL` et `BLOB_READ_WRITE_TOKEN` : s'il en manque un, l'API répond 503 et la raison est écrite dans les journaux.
+Le serveur est en mode production par défaut : sans `NODE_ENV=development` (ou `node server.js --dev`), il refuse de démarrer sans vraie `APP_KEY`. En local : `node server.js --dev` (clé `dev-app-key`). En production, il refuse aussi `CORS_ORIGINS=*`, la clé `APP_KEY` par défaut, et `APP_WEBHOOK_URL` sans `APP_WEBHOOK_SECRET` dédié. Sans ce secret, aucun webhook sortant n'est envoyé (les décisions restent en file). Sur Vercel s'ajoutent `SERVER_SECRET` (32 caractères minimum, le même pour toutes les instances), `DATABASE_URL` et `BLOB_READ_WRITE_TOKEN` : s'il en manque un, l'API répond 503 et la raison est écrite dans les journaux.
 
 Côté application, `menagere-pro/js/config.js` contient :
 - `pilotage.endpoint` : `https://menagere-pro-hq.vercel.app` (en local, `js/sync.js` utilise `http://localhost:5180` et `dev-app-key`) ;
@@ -207,7 +207,7 @@ Côté application, `menagere-pro/js/config.js` contient :
   ```
   Se connecter une première fois, puis `vercel env rm ADMIN_PASSWORD --environment production`. La variable n'est lue que si la base ne contient aucun opérateur.
   Les variables de Neon étant « sensibles », `vercel env pull` ne les récupère pas : `backend/admin.js` ne s'utilise sur la production qu'avec la chaîne de connexion copiée depuis la console Neon (`DATABASE_URL=… node backend/admin.js super <email>`).
-- **Sans base ou sans configuration**, l'interface affiche « Serveur indisponible » : aucune donnée fictive n'est jamais montrée en ligne (simulation et mode démo réservés au local).
+- **Sans base ou sans configuration**, l'interface affiche « Serveur indisponible » : aucune donnée fictive n'est jamais montrée.
 - **Docker** : le `Dockerfile` reste valable pour un autre hébergeur (PGlite sur disque si `DATABASE_URL` est vide).
 
 ## Mise en production

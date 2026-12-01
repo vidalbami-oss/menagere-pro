@@ -7,7 +7,7 @@
    Tous les modes écrivent dans le même champ, par ajout en fin de texte (insertText : Ctrl+Z annule).
    Chaque ajout déclenche un retour visuel : pastille « +N article(s) » et lueur sur le champ.
    Replis :
-     Dicter : Web Speech API (fr-FR) si présente ; sinon (ou micro refusé) dictée simulée, signalée.
+     Dicter : Web Speech API (fr-FR) si présente ; sinon (ou micro refusé) message clair : écrire ou photographier la liste.
      Scanner / Photographier : js/scan.js (caméra → import → exemple ; contrôle de qualité ; lecture). */
 (function () {
   const MP = window.MP;
@@ -17,8 +17,6 @@
   const store = { get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (_) {} } };
   const PHOTO_KEY = () => (location.hash.startsWith('#/boutique/') ? 'mp.magic.boutique.photo' : 'mp.magic.photo'); // une photo par espace
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const DEMO_SPEECH = 'deux kilos de tomates et un sac de cinq kilos de riz et une bouteille d’huile';
-  const DEMO_SPEECH_PRO = 'cinq sacs de riz et deux cartons d’huile et cinquante kilos de tomates';
 
   const IC = {
     write: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
@@ -101,19 +99,11 @@
       const t = fromSpeech(text); if (!t) return;
       append(ta, t); onAdded();
     }
+    // reconnaissance vocale absente ou coupée : on le dit, sans rien inventer
     function simulate(why) {
-      sim = true; note.hidden = false;
-      note.textContent = why || 'Démo : dictée simulée (reconnaissance vocale indisponible ici).';
-      setSt('listen', 'Je t’écoute… (simulation)');
-      level(() => 0.35 + 0.45 * Math.abs(Math.sin(performance.now() / 260)));
-      const words = (location.hash.startsWith('#/boutique/') ? DEMO_SPEECH_PRO : DEMO_SPEECH).split(' '); let i = 0;
-      const step = () => {
-        if (!on) return;
-        live.textContent = words.slice(0, ++i).join(' ');
-        if (i < words.length) simTimer = setTimeout(step, reduce() ? 0 : 190);
-        else simTimer = setTimeout(() => { commit(live.textContent); live.textContent = ''; stop('C’est ajouté à ta liste. Appuie à nouveau pour continuer.'); }, 450);
-      };
-      simTimer = setTimeout(step, 350);
+      on = false; stopAll(); note.hidden = false;
+      note.textContent = why || 'La dictée n’est pas disponible sur cet appareil. Écris ta liste ou prends-la en photo.';
+      setSt('idle', 'Dictée indisponible.');
     }
     async function start() {
       on = true; live.textContent = ''; note.hidden = true;
@@ -121,7 +111,7 @@
       if (!SR) { simulate(); return; }
       const m = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? await meter() : false;
       if (!on) return stopAll();
-      if (m === 'denied') { on = false; stopAll(); setSt('denied', 'Le micro n’est pas autorisé.'); note.hidden = false; note.innerHTML = 'Autorise le micro dans les réglages du téléphone, ou <button type="button" class="mm-link" data-mm="simulate">essaie la dictée simulée</button>.'; return; }
+      if (m === 'denied') { on = false; stopAll(); setSt('denied', 'Le micro n’est pas autorisé.'); note.hidden = false; note.innerHTML = 'Autorise le micro dans les réglages du téléphone, ou écris ta liste.'; return; }
       if (!m) level(() => 0.3 + 0.3 * Math.abs(Math.sin(performance.now() / 300)));
       rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
       rec.onresult = (e) => {
@@ -133,8 +123,8 @@
         live.textContent = interim;
       };
       rec.onerror = (e) => {
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { on = false; stopAll(); setSt('denied', 'Le micro n’est pas autorisé.'); note.hidden = false; note.innerHTML = 'Autorise le micro, ou <button type="button" class="mm-link" data-mm="simulate">essaie la dictée simulée</button>.'; }
-        else if (e.error === 'network' || e.error === 'audio-capture') { stopAll(); simulate('Reconnaissance vocale indisponible : dictée simulée.'); }
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { on = false; stopAll(); setSt('denied', 'Le micro n’est pas autorisé.'); note.hidden = false; note.innerHTML = 'Autorise le micro, ou écris ta liste.'; }
+        else if (e.error === 'network' || e.error === 'audio-capture') { stopAll(); simulate('Reconnaissance vocale indisponible pour le moment. Écris ta liste ou réessaie.'); }
       };
       rec.onend = () => { if (on && !sim) { try { rec.start(); } catch (_) { stop(); } } };
       try { rec.start(); setSt('listen', 'Je t’écoute… dis tes articles.'); }

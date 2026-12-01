@@ -14,7 +14,7 @@
    Chat anonyme par commande : Préparateur ↔ Client, Boutique ↔ Préparateur, Grossiste ↔ Préparateur, Livreur ↔ Client.
    Les participants n'apparaissent que par leur rôle ; numéros et e-mails tapés dans le chat sont masqués.
 
-   Stockage local (démo sans serveur) : localStorage mp.notifs, mp.chat.<fil>, mp.settings.<rôle>.
+   Stockage local : localStorage mp.notifs, mp.chat.<fil>, mp.settings.<rôle>.
    Plusieurs onglets ouverts sur des profils différents se synchronisent (événement « storage »). */
 (function () {
   const MP = window.MP;
@@ -262,7 +262,7 @@
     const box = el.querySelector('.nt-msgs');
     const paint = () => {
       const msgs = LS.get(key, []);
-      box.innerHTML = msgs.length ? msgs.map((m) => `<div class="nt-msg ${m.from === r ? 'me' : 'them'}"><span class="nt-who">${m.from === r ? 'Toi' : esc(NAME[m.from])}${m.demo ? ' · démo' : ''}</span><p>${esc(m.text)}</p><time>${new Date(m.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time></div>`).join('')
+      box.innerHTML = msgs.length ? msgs.map((m) => `<div class="nt-msg ${m.from === r ? 'me' : 'them'}"><span class="nt-who">${m.from === r ? 'Toi' : esc(NAME[m.from])}</span><p>${esc(m.text)}</p><time>${new Date(m.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</time></div>`).join('')
         : `<p class="nt-empty">Pas encore de message. Choisis une réponse rapide ou écris.</p>`;
       box.scrollTop = box.scrollHeight;
     };
@@ -270,9 +270,6 @@
       text = mask(text.trim()); if (!text) return;
       const msgs = LS.get(key, []); msgs.push({ from: r, text, at: Date.now() }); LS.set(key, msgs); paint();
       notify(other, 'reponse', `Message de ${NAME[r].toLowerCase()}`, text, [{ do: 'chat:' + r, label: 'Répondre' }]);
-      // réponse automatique de démonstration (l'autre rôle n'est pas forcément connecté)
-      const typing = el.querySelector('.nt-typing'); typing.hidden = false;
-      clearTimeout(el._auto); el._auto = setTimeout(() => { if (!el.isConnected) return; typing.hidden = true; const m = LS.get(key, []); m.push({ from: other, text: AUTO[other], at: Date.now(), demo: true }); LS.set(key, m); paint(); }, 1600);
     };
     el.querySelector('.nt-send').addEventListener('submit', (e) => { e.preventDefault(); const i = el.querySelector('#nt-msg'); send(i.value); i.value = ''; i.focus(); });
     el.querySelector('.nt-qr').addEventListener('click', (e) => { const b = e.target.closest('[data-qr]'); if (b) send(b.textContent); });
@@ -425,7 +422,7 @@
     if (t.closest('[data-nt-chats]')) { e.preventDefault(); openChats(); return; }
     if (t.closest('[data-nt-settings]')) { e.preventDefault(); openSettings(); return; }
     if (t.closest('[data-nt-help]')) { e.preventDefault(); openHelp(); return; }
-    if (t.closest('[data-call]')) { toast('Appel de l’assistance (démo)'); return; }
+    if (t.closest('[data-call]')) { const tel = (window.MP_CONFIG && window.MP_CONFIG.assistance && window.MP_CONFIG.assistance.tel) || ''; if (tel) location.href = 'tel:' + tel.replace(/[^\d+]/g, ''); else toast('Numéro de l’assistance bientôt disponible'); return; }
     if (t.closest('[data-nt-close-banner]')) { t.closest('.nt-banner').classList.remove('in'); return; }
     if (t.closest('[data-nt-close]')) { closeSheet(); return; }
     if (t.closest('[data-nt-back]')) { const w = document.querySelector('.nt-sheet-wrap'); const fn = w && w._back; closeSheet(true); if (fn) fn(); return; }
@@ -452,7 +449,7 @@
   MP.flow.enter = function (space, screen, root) {
     prevEnter(space, screen, root);
     applyLook();
-    if (ROLES.includes(space) && root) { seed(); dock(root); }
+    if (ROLES.includes(space) && root) dock(root);
   };
   addEventListener('hashchange', () => { closeSheet(true); setTimeout(applyLook); });
 

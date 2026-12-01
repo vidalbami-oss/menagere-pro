@@ -122,7 +122,7 @@ function ip(req) {
 
 /* ---------- Premier démarrage : opérateurs ----------
    Base vide :
-   - développement : superviseur (ADMIN_PASSWORD ou mot de passe généré, affiché une fois) + comptes de démonstration ;
+   - développement : superviseur (ADMIN_PASSWORD ou mot de passe généré, affiché une fois) ;
    - production : superviseur seulement si ADMIN_PASSWORD (12 caractères minimum) est défini ; aucun mot de passe
      n'est jamais généré ni écrit dans les journaux. Sinon : node backend/admin.js super <email> (saisie masquée). */
 async function bootstrapOperators() {
@@ -131,18 +131,8 @@ async function bootstrapOperators() {
   const now = Date.now();
   const pw = cfg.ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
   // ON CONFLICT : deux instances qui démarrent en même temps ne créent qu'un compte
-  await run('INSERT INTO operateurs (id, nom, email, role, espaces, zones, actif, password_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', 'OP-1', 'Sarah N’Guessan', cfg.ADMIN_EMAIL, 'superviseur', '["*"]', '["*"]', 1, hashPassword(pw), now);
+  await run('INSERT INTO operateurs (id, nom, email, role, espaces, zones, actif, password_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', 'OP-1', 'Super administrateur', cfg.ADMIN_EMAIL, 'superviseur', '["*"]', '["*"]', 1, hashPassword(pw), now);
   const created = [{ email: cfg.ADMIN_EMAIL, role: 'superviseur', password: cfg.ADMIN_PASSWORD ? '(ADMIN_PASSWORD)' : pw }];
-  if (cfg.DEMO_OPERATORS) {
-    for (const [id, nom, email, role, e, z] of [['OP-2', 'Didier Kouamé', 'didier@menagerepro.ci', 'validation', '["*"]', '["Cocody","Plateau","Marcory"]'],
-     ['OP-3', 'Grâce Konan', 'grace@menagerepro.ci', 'support', '["menage","preparateur"]', '["*"]'],
-     ['OP-4', 'Hamed Touré', 'hamed@menagerepro.ci', 'logistique', '["livreur","preparateur"]', '["*"]'],
-     ['OP-5', 'Invité', 'lecture@menagerepro.ci', 'lecture', '["*"]', '["*"]']]) {
-      const p = crypto.randomBytes(9).toString('base64url');
-      await run('INSERT INTO operateurs (id, nom, email, role, espaces, zones, actif, password_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', id, nom, email, role, e, z, 1, hashPassword(p), now);
-      created.push({ email, role, password: p });
-    }
-  }
   return created;
 }
 

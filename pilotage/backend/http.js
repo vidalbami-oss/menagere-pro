@@ -18,6 +18,7 @@ const alerts = require('./alerts');
 const maintenance = require('./maintenance');
 const { later } = require('./bg');
 const otp = require('./otp');
+const google = require('./google');
 
 /* ---------- Configuration refusée en production (C1, M5) ---------- */
 function configErrors() {
@@ -141,14 +142,23 @@ async function api(req, res, url, ctx) {
     if (r.code >= 400) req.resume();
     return send(res, r.code, r.body);
   }
-  // codes de vérification par WhatsApp (inscription et connexion) : POST { phone, lang } puis POST { phone, code }
+  // codes de vérification (inscription et connexion) : POST { phone | email, lang } puis POST { phone | email, code }
   if ((p === '/api/otp/send' || p === '/api/otp/verify') && m === 'POST') {
     const g = await appGate(ctx, req.headers['x-app-key']); if (g) return send(res, g.code, { ok: false, error: g.error });
     const envoi = p === '/api/otp/send';
     // par IP, large : beaucoup de téléphones partagent l'adresse d'un opérateur mobile ; la limite fine est par numéro (otp.js)
     if (await shield.limited((envoi ? 'otps:' : 'otpv:') + ip, envoi ? 30 : 90, 10 * 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes, réessaie plus tard' });
     const b = await readJsonSafe(req, ctx, 4096);
-    const r = envoi ? await otp.send(b.phone, b.lang) : await otp.verify(b.phone, b.code);
+    const who = b.email != null ? { email: b.email } : { phone: b.phone };
+    const r = envoi ? await otp.send(who, b.lang) : await otp.verify(who, b.code);
+    return send(res, r.code, r.body);
+  }
+  // connexion avec Google : POST { credential } (jeton d'identité Google Identity Services) → e-mail vérifié, nom, prénom
+  if (p === '/api/auth/google' && m === 'POST') {
+    const g = await appGate(ctx, req.headers['x-app-key']); if (g) return send(res, g.code, { ok: false, error: g.error });
+    if (await shield.limited('google:' + ip, 30, 10 * 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes, réessaie plus tard' });
+    const b = await readJsonSafe(req, ctx, 8192);
+    const r = await google.verify(b.credential);
     return send(res, r.code, r.body);
   }
   if (p === '/api/webhooks/app' && m === 'POST') {

@@ -47,7 +47,7 @@
     name: 'Grossiste', eyebrow: '03 · FOURNIR', layout: 'desk',
     start: 'dashboard', signup: 'register',
     sideLabel: 'ESPACE GROSSISTE', header: 'Sodimac Distribution · Abidjan',
-    foot: ['Données de démonstration', 'Uniquement vos clients'],
+    foot: ['Ménagère Pro · Grossistes', 'Uniquement vos clients'],
     nav: [
       { id: 'dashboard', label: 'Tableau de bord', icon: I('grossiste', 'dashboard'), go: 'dashboard' },
       { id: 'orders', label: 'Commandes', icon: I('grossiste', 'orders'), go: 'orders' },
@@ -101,7 +101,7 @@
     name: 'Opérations', eyebrow: '06 · PILOTER', layout: 'desk',
     start: 'dashboard', signup: 'alerts',
     sideLabel: 'CENTRE OPÉRATIONS', header: 'Ménagère Pro · Abidjan',
-    foot: ['Données de démonstration', 'Contrôle et assistance'],
+    foot: ['Ménagère Pro · Opérations', 'Contrôle et assistance'],
     nav: [
       { id: 'dashboard', label: 'Vue des opérations', icon: I('operations', 'dashboard'), go: 'dashboard' },
       { id: 'routes', label: 'Tournées', icon: I('operations', 'routes'), go: 'routes' },
