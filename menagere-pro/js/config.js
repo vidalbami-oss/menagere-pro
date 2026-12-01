@@ -10,10 +10,9 @@ window.MP_CONFIG = {
   },
   diddisend: {
     baseUrl: '',
-    apiKey: '',
   },
   /* Lecture des listes photographiées (écriture manuscrite).
-     endpoint vide = TextDetector du navigateur s'il existe, sinon lecture simulée (démo).
+     endpoint vide = TextDetector du navigateur s'il existe, sinon la personne écrit sa liste (aucune lecture inventée).
      Le service reçoit un POST multipart « image » et répond { lines: [...] } ou { text: "..." }. */
   ocr: {
     endpoint: '',

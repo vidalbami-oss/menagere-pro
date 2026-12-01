@@ -75,7 +75,7 @@ MP.add('grossiste', {
           <div class="field"><label for="g-reg-2">RCCM</label><input id="g-reg-2" class="input" style="max-width:320px" value="CI-ABJ-2024-B-18452"></div>
           <div class="field"><label for="g-reg-3">Adresse du dépôt</label><input id="g-reg-3" class="input" style="max-width:320px" value="Rue des Jardins, Cocody"></div>
           <div class="field"><label for="g-reg-4">Quartiers desservis</label><input id="g-reg-4" class="input" style="max-width:320px" value="Cocody · Yopougon · Abobo"></div>
-          <div class="field"><label for="g-reg-5">Contact responsable</label><textarea id="g-reg-5" class="input" rows="2" style="min-height:0;height:auto;resize:none">Moussa Diabaté · +225 07 48 22 16 90</textarea></div>
+          <div class="field"><label for="g-reg-5">Contact responsable</label><textarea id="g-reg-5" class="input" rows="2" style="min-height:0;height:auto;resize:none">Moussa Diabaté · +225 07 00 00 00 02</textarea></div>
           <div class="field"><label for="g-reg-6">Justificatifs</label><input id="g-reg-6" class="input" style="max-width:320px" value="RCCM.pdf · depot.jpg"></div>
         </div>
       </div>
@@ -144,7 +144,7 @@ MP.add('grossiste', {
     node: '5:3637', title: 'Commande MP-261126-084', subtitle: 'Jeudi 26 novembre 2026 · Votre réseau de boutiques',
     html: `
       <span class="badge orange">À confirmer</span>
-      <div class="panel pale">Boutique Awa Traoré · Cocody Riviera 2 · +225 07 11 24 65 80 · T-08 · Livraison 11 h–13 h.</div>
+      <div class="panel pale">Boutique Awa Traoré · Cocody Riviera 2 · +225 07 00 00 00 03 · T-08 · Livraison 11 h–13 h.</div>
       <div class="panel">
         <p class="panel-title">Produits commandés</p>
         <div class="table" style="--cols:4">
@@ -388,7 +388,7 @@ MP.add('grossiste', {
   'shop': {
     node: '5:4421', title: 'Boutique Awa Traoré', subtitle: 'Jeudi 26 novembre 2026 · Votre réseau de boutiques',
     html: `
-      <div class="panel pale">Votre cliente depuis février 2025 · Cocody Riviera 2 · Awa Traoré · +225 07 11 24 65 80.</div>
+      <div class="panel pale">Votre cliente depuis février 2025 · Cocody Riviera 2 · Awa Traoré · +225 07 00 00 00 03.</div>
       <div class="panel">
         <p class="panel-title">Historique des commandes</p>
         <div class="table" style="--cols:4">
@@ -461,7 +461,7 @@ MP.add('grossiste', {
       <div class="panel">
         <div class="grid2" style="gap:12px">
           <div class="field"><label for="g-add-1">Nom et prénom</label><input id="g-add-1" class="input" style="max-width:320px" value="Aminata Touré"></div>
-          <div class="field"><label for="g-add-2">Téléphone professionnel</label><input id="g-add-2" class="input" style="max-width:320px" inputmode="tel" value="+225 07 89 22 34 10"></div>
+          <div class="field"><label for="g-add-2">Téléphone professionnel</label><input id="g-add-2" class="input" style="max-width:320px" inputmode="tel" value="+225 07 00 00 00 08"></div>
           <div class="field"><label for="g-add-3">Commandes · voir / confirmer</label><input id="g-add-3" class="input" style="max-width:320px" value="Voir : oui · Confirmer : oui"></div>
           <div class="field"><label for="g-add-4">Catalogue / finances</label><input id="g-add-4" class="input" style="max-width:320px" value="Gérer : non · Voir argent : non"></div>
         </div>

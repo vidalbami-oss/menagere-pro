@@ -35,7 +35,7 @@ MP.add('boutique', {
       <h1 class="h1">Votre boutique, connectée</h1>
       <p class="p">Inscrivez votre boutique pour recevoir des paniers et commander vos stocks après validation.</p>
       <img class="photo" src="assets/img/visuels/DEVANTURE.jpg" alt="Devanture de boutique de quartier" style="height:160px;border-radius:12px" loading="lazy">
-      <div class="field"><label for="b-phone">Numéro de téléphone</label><input id="b-phone" class="input" type="tel" value="+225 07 45 67 89 01"></div>
+      <div class="field"><label for="b-phone">Numéro de téléphone</label><input id="b-phone" class="input" type="tel" value="+225 07 00 00 00 01"></div>
       <p class="p">Prototype de démonstration, sans opération réelle.</p>`,
     actions: `<a class="btn" data-go="sms">Recevoir le code</a>`,
   },
@@ -45,7 +45,7 @@ MP.add('boutique', {
     html: `
       <a class="back" style="gap:8px;font-size:16px;font-weight:700" data-go="phone"><img class="icon" src="assets/icons/boutique/arrow-left.svg" alt="">Retour</a>
       <h1 class="h1">Vérifiez votre numéro</h1>
-      <p class="p">Code envoyé au +225 07 45 67 89 01.</p>
+      <p class="p">Code envoyé au +225 07 00 00 00 01.</p>
       <div class="otp" style="gap:8px" aria-label="Code SMS">
         <input style="flex:0 0 46px;height:56px;border-radius:10px;font-weight:700" inputmode="numeric" maxlength="1" value="1">
         <input style="flex:0 0 46px;height:56px;border-radius:10px;font-weight:700" inputmode="numeric" maxlength="1" value="2">
@@ -267,7 +267,7 @@ MP.add('boutique', {
       <h1 class="h1">Payer votre stock</h1>
       <h2 class="h2">26 000 F • Vendredi 27 nov.</h2>
       <button class="card tight" data-go="supplytracking"><p class="card-title">Mobile Money • Orange Money</p><p class="card-text">MTN MoMo et Wave disponibles</p></button>
-      <div class="field"><label for="b-pay-phone">Numéro Mobile Money</label><input id="b-pay-phone" class="input" type="tel" value="+225 07 45 67 89 01"></div>
+      <div class="field"><label for="b-pay-phone">Numéro Mobile Money</label><input id="b-pay-phone" class="input" type="tel" value="+225 07 00 00 00 01"></div>
       <button class="card tight" data-go="supplytracking"><p class="card-title">Payer à la livraison</p><p class="card-text">26 000 F à la réception</p></button>
       <p class="p">Prototype : aucun débit ni paiement réel.</p>`,
     actions: `<a class="btn" data-go="supplytracking">Confirmer la commande</a>`,
@@ -420,7 +420,7 @@ MP.add('boutique', {
       <a class="card tight" data-go="sales"><p class="card-title">Ventes du jour</p><p class="card-text">45 000 F bruts • 6 paniers</p></a>
       <p class="p">Commission : 10 % des produits vendus. Aujourd’hui : 4 500 F. Net : 40 500 F. Les frais de livraison ne sont pas une vente boutique.</p>
       <a class="card tight" data-go="payout"><p class="card-title">Historique des versements</p><p class="card-text">Dates, montants et références</p></a>
-      <div class="field"><label for="b-money-phone">Numéro de versement • Orange Money</label><input id="b-money-phone" class="input" type="tel" value="+225 07 45 67 89 01"></div>`,
+      <div class="field"><label for="b-money-phone">Numéro de versement • Orange Money</label><input id="b-money-phone" class="input" type="tel" value="+225 07 00 00 00 01"></div>`,
     actions: `<a class="btn" data-go="payout">Voir mes versements</a>`,
   },
 
@@ -443,8 +443,8 @@ MP.add('boutique', {
       <a class="back" style="gap:8px;font-size:16px;font-weight:700" data-go="money"><img class="icon" src="assets/icons/boutique/arrow-left.svg" alt="">Retour</a>
       <h1 class="h1">Vos versements</h1>
       <a class="card tight" data-go="money"><p class="card-title">27 novembre • 40 500 F</p><p class="card-text">À venir • Réf. V-1127 • Orange Money</p></a>
-      <a class="card tight" data-go="money"><p class="card-title">20 novembre • 67 500 F</p><p class="card-text">Versé • Réf. V-1120 • +225 07 45 67 89 01</p></a>
-      <a class="card tight" data-go="money"><p class="card-title">13 novembre • 54 000 F</p><p class="card-text">Versé • Réf. V-1113 • +225 07 45 67 89 01</p></a>`,
+      <a class="card tight" data-go="money"><p class="card-title">20 novembre • 67 500 F</p><p class="card-text">Versé • Réf. V-1120 • +225 07 00 00 00 01</p></a>
+      <a class="card tight" data-go="money"><p class="card-title">13 novembre • 54 000 F</p><p class="card-text">Versé • Réf. V-1113 • +225 07 00 00 00 01</p></a>`,
     actions: `<a class="btn" data-go="money">Retour à mon argent</a>`,
   },
 
@@ -456,7 +456,7 @@ MP.add('boutique', {
       <h1 class="h1">Compte boutique</h1>
       <h2 class="h2">Boutique du quartier</h2>
       <p class="p">Gérante : Fatou Koné • Compte validé</p>
-      <div class="field"><label for="b-acc-phone">Téléphone</label><input id="b-acc-phone" class="input" type="tel" value="+225 07 45 67 89 01"></div>
+      <div class="field"><label for="b-acc-phone">Téléphone</label><input id="b-acc-phone" class="input" type="tel" value="+225 07 00 00 00 01"></div>
       <a class="card tight" data-go="info"><p class="card-title">Informations de la boutique</p><p class="card-text">Quartier, repère et devanture</p></a>
       <a class="card tight" data-go="employees"><p class="card-title">Gérants et employés</p></a>
       <a class="card tight" data-go="hours"><p class="card-title">Horaires et fermeture</p></a>
@@ -471,7 +471,7 @@ MP.add('boutique', {
     html: `
       <a class="back" style="gap:8px;font-size:16px;font-weight:700" data-go="account"><img class="icon" src="assets/icons/boutique/arrow-left.svg" alt="">Retour</a>
       <h1 class="h1">Votre équipe</h1>
-      <a class="card tight" data-go="account"><p class="card-title">Fatou Koné • Gérante</p><p class="card-text">Tous les droits • +225 07 45 67 89 01</p></a>
+      <a class="card tight" data-go="account"><p class="card-title">Fatou Koné • Gérante</p><p class="card-text">Tous les droits • +225 07 00 00 00 01</p></a>
       <a class="card tight" data-go="addemployee"><p class="card-title">Adama • Employé</p><p class="card-text">Préparation uniquement • +225 05 11 22 33 44</p></a>`,
     actions: `<a class="btn" data-go="addemployee">Ajouter un employé</a>`,
   },

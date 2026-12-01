@@ -11,7 +11,11 @@
    Authentification : en-tête X-App-Key (MP_CONFIG.pilotage.appKey, publique par nature : elle est dans l'app).
    Pièces : MP.sync.upload(blob, { ref, label }) ; au-delà de 3,5 Mo, envoi en morceaux (une requête vers une fonction
    Vercel est limitée à 4,5 Mo) : POST /api/uploads?…&size=<total>, puis POST /api/uploads/<id>?part=1, 2, …
-   Principe : on observe les écritures de stockage local de l'app (aucun autre module n'est modifié). */
+   Principe : on observe les écritures de stockage local de l'app (aucun autre module n'est modifié).
+   Session (audit C1, C3) : le HQ délivre un jeton après un code vérifié ou une connexion Google (js/inscription.js
+   appelle MP.sync.setSession). Sans session, rien n'est envoyé (les événements attendent, 200 au plus) ; le jeton part
+   dans Authorization: Bearer ; le flux des décisions s'ouvre avec un ticket de 60 s et ne reçoit que les décisions
+   de cet appareil. */
 (function () {
   const MP = window.MP;
   const cfg = (window.MP_CONFIG && window.MP_CONFIG.pilotage) || {};
@@ -22,17 +26,23 @@
   const KEY = local ? 'dev-app-key' : (cfg.appKey || '');
   if (!BASE || !KEY || !window.fetch) { MP.sync = { enabled: false, emit() {}, upload: async () => null }; return; }
 
+  const SKEY = 'mp.session';
+  let token = (() => { try { return localStorage.getItem(SKEY) || ''; } catch (_) { return ''; } })();
+  const authHeader = () => (token ? { Authorization: 'Bearer ' + token } : {});
   const queue = []; let timer = 0, failures = 0;
   const role = () => (MP.store && MP.store.role) || null;
   function emit(type, data) {
     queue.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, role: role(), at: Date.now(), data });
+    if (queue.length > 200) queue.splice(0, queue.length - 200);
+    if (!token) return; // pas encore de session : envoi à la connexion
     clearTimeout(timer); timer = setTimeout(flush, 400);
   }
   async function flush() {
-    if (!queue.length) return;
+    if (!queue.length || !token) return;
     const batch = queue.splice(0, 30);
     try {
-      const r = await fetch(BASE + '/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Key': KEY }, body: JSON.stringify(batch), keepalive: true });
+      const r = await fetch(BASE + '/api/events', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', 'X-App-Key': KEY }, authHeader()), body: JSON.stringify(batch), keepalive: true });
+      if (r.status === 401) { setSession(''); queue.unshift(...batch); return; } // session expirée : on attend la prochaine connexion
       if (!r.ok) throw new Error(r.status);
       failures = 0;
       if (queue.length) flush();
@@ -99,12 +109,28 @@
     else if (d.action === 'alerte') MP.notif.notify(r, 'info_stock', 'Message de l’équipe', d.reason || '');
   }
   let es = null, retry = 0;
-  function listen() {
-    if (!window.EventSource) return;
-    es = new EventSource(`${BASE}/api/stream?client=app&key=${encodeURIComponent(KEY)}`);
+  async function listen() {
+    if (!window.EventSource || !token) return;
+    if (es) es.close();
+    let t = null;
+    try { const r = await fetch(BASE + '/api/app/ticket', { method: 'POST', headers: Object.assign({ 'X-App-Key': KEY }, authHeader()) }); if (r.status === 401) { setSession(''); return; } t = r.ok ? (await r.json()).ticket : null; } catch (_) {}
+    if (!t) { if (++retry < 6) setTimeout(listen, 3000 * retry); return; }
+    es = new EventSource(`${BASE}/api/stream?client=app&ticket=${encodeURIComponent(t)}`);
     es.addEventListener('hello', () => { retry = 0; });
     es.addEventListener('decision', (e) => { const d = parse(e.data); if (d) apply(d); });
-    es.onerror = () => { es.close(); if (++retry < 6) setTimeout(listen, 3000 * retry); };
+    // le ticket sert une seule fois : à chaque coupure, nouveau ticket
+    es.onerror = () => { es.close(); es = null; if (++retry < 6) setTimeout(listen, 3000 * retry); };
+  }
+  /* Session de l'appareil : enregistrée à la connexion, effacée à la déconnexion ou si le HQ la refuse */
+  function setSession(t, info = {}) {
+    token = t || '';
+    try { if (token) { localStorage.setItem(SKEY, token); localStorage.setItem(SKEY + '.tel', info.telVerifie ? '1' : '0'); } else { localStorage.removeItem(SKEY); localStorage.removeItem(SKEY + '.tel'); } } catch (_) {}
+    if (!token) { if (es) { es.close(); es = null; } return; }
+    retry = 0; failures = 0; listen(); flush();
+  }
+  async function logout() {
+    if (token) { try { await fetch(BASE + '/api/app/logout', { method: 'POST', headers: Object.assign({ 'X-App-Key': KEY }, authHeader()) }); } catch (_) {} }
+    queue.length = 0; setSession('');
   }
   listen();
   emit('session', { role: role(), ua: navigator.userAgent.slice(0, 80) });
@@ -114,7 +140,7 @@
   async function post(url, body, type) {
     for (let i = 0; i < 3; i++) {
       try {
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': type, 'X-App-Key': KEY }, body });
+        const r = await fetch(url, { method: 'POST', headers: Object.assign({ 'Content-Type': type, 'X-App-Key': KEY }, authHeader()), body });
         if (r.ok) return r.json();
         if (r.status < 500 && r.status !== 429) return null; // refus définitif (type, taille, quota)
       } catch (_) { /* réseau : nouvel essai */ }
@@ -123,6 +149,7 @@
     return null;
   }
   async function upload(blob, { ref = '', label = 'Pièce' } = {}) {
+    if (!token) return null;
     const type = blob.type || 'application/octet-stream';
     const first = await post(`${BASE}/api/uploads?ref=${encodeURIComponent(ref)}&label=${encodeURIComponent(label)}&size=${blob.size}`, blob.slice(0, CHUNK, type), type);
     if (!first || !first.id) return null;
@@ -133,5 +160,5 @@
     }
     return r.complete ? first.id : null;
   }
-  MP.sync = { enabled: true, base: BASE, key: KEY, emit, upload };
+  MP.sync = { enabled: true, base: BASE, key: KEY, emit, upload, setSession, logout, authHeader, hasSession: () => !!token, telVerified: () => { try { return !!token && localStorage.getItem(SKEY + '.tel') === '1'; } catch (_) { return false; } } };
 })();

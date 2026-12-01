@@ -96,7 +96,7 @@ MP.add('operations', {
   'route': {
     node: '5:4990', title: 'Tournée T-08 · Cocody', subtitle: 'Jeudi 26 novembre 2026 · Supervision Abidjan',
     html: `
-      <div class="panel pale">T-08 · Fatou Bamba · +225 07 88 41 23 09 · Véhicule CI 4582 AB · 9/14 arrêts · Retard 12 min.</div>
+      <div class="panel pale">T-08 · Fatou Bamba · +225 07 00 00 00 04 · Véhicule CI 4582 AB · 9/14 arrêts · Retard 12 min.</div>
       <div class="panel">
         <p class="panel-title">Arrêts de la tournée</p>
         <div class="table" style="--cols:4">
@@ -119,7 +119,7 @@ MP.add('operations', {
       <div class="panel">
         <div class="grid2" style="gap:12px">
           <div class="field"><label>Livreuse de T-08</label><input class="input" style="width:320px;max-width:100%" value="Fatou Bamba"></div>
-          <div class="field"><label>Téléphone</label><input class="input" type="tel" style="width:320px;max-width:100%" value="+225 07 88 41 23 09"></div>
+          <div class="field"><label>Téléphone</label><input class="input" type="tel" style="width:320px;max-width:100%" value="+225 07 00 00 00 04"></div>
           <div class="field"><label>Message</label><textarea class="input" rows="2" style="min-height:0;height:auto;resize:none">Bonjour, confirmez votre arrivée au prochain arrêt.</textarea></div>
         </div>
       </div>
@@ -226,7 +226,7 @@ MP.add('operations', {
     node: '5:5470', title: 'Toutes les commandes', subtitle: 'Jeudi 26 novembre 2026 · Supervision Abidjan', nav: 'orders',
     html: `
       <div class="panel">
-        <div class="field" style="width:532px;max-width:100%"><label>Recherche téléphone ou numéro</label><input class="input" type="search" style="width:320px;max-width:100%" value="MP-261126-084 / +225 07 11 24 65 80"></div>
+        <div class="field" style="width:532px;max-width:100%"><label>Recherche téléphone ou numéro</label><input class="input" type="search" style="width:320px;max-width:100%" value="MP-261126-084 / +225 07 00 00 00 03"></div>
       </div>
       <div class="filters">
         <a class="btn" data-go="order">Rechercher</a>
@@ -235,10 +235,10 @@ MP.add('operations', {
         <p class="panel-title">214 commandes aujourd’hui</p>
         <div class="table" style="--cols:5">
           <div class="tr th"><div>Commande</div><div>Boutique</div><div>Téléphone</div><div>Statut</div><div>Montant</div></div>
-          <div class="tr" data-go="order"><div>MP-084</div><div>Boutique Awa Traoré</div><div>07 11 24 65 80</div><div><span class="badge orange">À confirmer</span></div><div>42 500 F</div></div>
-          <div class="tr" data-go="order"><div>MP-083</div><div>Chez Mariam</div><div>07 45 32 10 82</div><div><span class="badge orange">En préparation</span></div><div>28 000 F</div></div>
-          <div class="tr" data-go="order"><div>MP-076</div><div>Épicerie Diallo</div><div>05 82 66 10 12</div><div><span class="badge red">Livraison ratée</span></div><div>18 500 F</div></div>
-          <div class="tr" data-go="order"><div>MP-063</div><div>Marché Adama</div><div>01 40 15 88 21</div><div><span class="badge red">Annulée</span></div><div>32 000 F</div></div>
+          <div class="tr" data-go="order"><div>MP-084</div><div>Boutique Awa Traoré</div><div>07 00 00 00 03</div><div><span class="badge orange">À confirmer</span></div><div>42 500 F</div></div>
+          <div class="tr" data-go="order"><div>MP-083</div><div>Chez Mariam</div><div>07 00 00 00 05</div><div><span class="badge orange">En préparation</span></div><div>28 000 F</div></div>
+          <div class="tr" data-go="order"><div>MP-076</div><div>Épicerie Diallo</div><div>05 00 00 00 06</div><div><span class="badge red">Livraison ratée</span></div><div>18 500 F</div></div>
+          <div class="tr" data-go="order"><div>MP-063</div><div>Marché Adama</div><div>01 00 00 00 07</div><div><span class="badge red">Annulée</span></div><div>32 000 F</div></div>
         </div>
       </div>`,
   },
@@ -297,7 +297,7 @@ MP.add('operations', {
           <div class="field" style="width:532px"><label>Montant payé</label><input class="input" style="width:320px" value="43 000 F"></div>
           <div class="field" style="width:532px"><label>Montant à rembourser</label><input class="input" style="width:320px" value="43 000 F"></div>
           <div class="field" style="width:532px"><label>Motif obligatoire</label><input class="input" style="width:320px" value="Annulation à la demande du client"></div>
-          <div class="field" style="width:532px"><label>Moyen initial</label><input class="input" style="width:320px" value="Mobile Money · +225 07 11 24 65 80"></div>
+          <div class="field" style="width:532px"><label>Moyen initial</label><input class="input" style="width:320px" value="Mobile Money · +225 07 00 00 00 03"></div>
         </div>
       </div>
       <div class="panel pale">Simulation uniquement. Aucun mouvement d’argent ni appel à un prestataire de paiement.</div>
@@ -415,7 +415,7 @@ MP.add('operations', {
   'documents': {
     node: '5:6130', title: 'Pièces du dossier', subtitle: 'Jeudi 26 novembre 2026 · Supervision Abidjan',
     html: `
-      <div class="panel pale">Sodimac Distribution · Grossiste · SD-18452 · Moussa Diabaté · Cocody · +225 07 48 22 16 90.</div>
+      <div class="panel pale">Sodimac Distribution · Grossiste · SD-18452 · Moussa Diabaté · Cocody · +225 07 00 00 00 02.</div>
       <div class="panel">
         <p class="panel-title">Contrôle des justificatifs</p>
         <div class="table" style="--cols:3">
@@ -540,7 +540,7 @@ MP.add('operations', {
   'contact-call': {
     node: '5:35821', title: 'Appel au livreur · simulation',
     html: `
-      <p class="p t-deep">Fatou Bamba · +225 07 88 41 23 09. Aucun appel téléphonique réel n’est établi.</p>
+      <p class="p t-deep">Fatou Bamba · +225 07 00 00 00 04. Aucun appel téléphonique réel n’est établi.</p>
       <div class="filters">
         <a class="btn" data-go="contact">Retour</a>
       </div>`,
@@ -634,7 +634,7 @@ MP.add('operations', {
   'shop-documents': {
     node: '5:69220', title: 'Pièces du dossier', subtitle: 'Jeudi 26 novembre 2026 · Supervision Abidjan',
     html: `
-      <div class="panel pale">Boutique Awa Traoré · boutique · BT-02814 · Moussa Diabaté · Cocody · +225 07 48 22 16 90.</div>
+      <div class="panel pale">Boutique Awa Traoré · boutique · BT-02814 · Moussa Diabaté · Cocody · +225 07 00 00 00 02.</div>
       <div class="panel">
         <p class="panel-title">Contrôle des justificatifs</p>
         <div class="table" style="--cols:3">
@@ -678,7 +678,7 @@ MP.add('operations', {
   'courier-documents': {
     node: '5:69458', title: 'Pièces du dossier', subtitle: 'Jeudi 26 novembre 2026 · Supervision Abidjan',
     html: `
-      <div class="panel pale">Fatou Bamba · livreuse · LV-01420 · Moussa Diabaté · Cocody · +225 07 48 22 16 90.</div>
+      <div class="panel pale">Fatou Bamba · livreuse · LV-01420 · Moussa Diabaté · Cocody · +225 07 00 00 00 02.</div>
       <div class="panel">
         <p class="panel-title">Contrôle des justificatifs</p>
         <div class="table" style="--cols:3">
@@ -722,7 +722,7 @@ MP.add('operations', {
   'loader-documents': {
     node: '5:69696', title: 'Pièces du dossier', subtitle: 'Jeudi 26 novembre 2026 · Supervision Abidjan',
     html: `
-      <div class="panel pale">Ibrahim Coulibaly · préparateur · PR-00218 · Moussa Diabaté · Cocody · +225 07 48 22 16 90.</div>
+      <div class="panel pale">Ibrahim Coulibaly · préparateur · PR-00218 · Moussa Diabaté · Cocody · +225 07 00 00 00 02.</div>
       <div class="panel">
         <p class="panel-title">Contrôle des justificatifs</p>
         <div class="table" style="--cols:3">

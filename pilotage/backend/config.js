@@ -96,6 +96,7 @@ module.exports = {
     BUSINESS_ACCOUNT_ID: env('WHATSAPP_BUSINESS_ACCOUNT_ID', ''), // compte WhatsApp Business (WABA) : référence, modèles
     OTP_TEMPLATE_NAME: env('WHATSAPP_OTP_TEMPLATE_NAME', ''),    // modèle de catégorie « Authentication » (fr et en)
     API_VERSION: env('WHATSAPP_API_VERSION', 'v21.0'),
+    API_BASE: env('WHATSAPP_API_BASE', 'https://graph.facebook.com'), // adresse de l'API (proxy ou tests)
   },
   // fournisseur Twilio (OTP_PROVIDER=twilio) : compte, expéditeur WhatsApp et modèles Content (un par langue)
   TWILIO: {
@@ -111,6 +112,7 @@ module.exports = {
   },
   // connexion avec Google (Google Identity Services) : identifiant client OAuth « Application Web »
   GOOGLE_CLIENT_ID: env('GOOGLE_CLIENT_ID', ''),
+  APP_SESSION_DAYS: +env('APP_SESSION_DAYS', 90),          // durée d'une session de l'application (jours)
   OTP_TTL_MIN: +env('OTP_TTL_MIN', 5),                     // validité d'un code (minutes)
   OTP_MAX_TRIES: +env('OTP_MAX_TRIES', 5),                 // essais par code
   OTP_SENDS_PER_HOUR: +env('OTP_SENDS_PER_HOUR', 5),       // codes envoyés au même numéro par heure

@@ -35,10 +35,10 @@
   /* ---------- Définition des parcours ---------- */
   const FLOWS = {
     menage: { title: 'Inscription Ménage', lead: 'Deux étapes, sans mot de passe.', steps: ['identite', 'otp'] },
-    grossiste: { title: 'Inscription Grossiste', lead: 'Ton dossier est vérifié par notre équipe.', steps: ['confirmer', 'entreprise', 'documents', 'kyc', 'recap'] },
-    boutiquier: { title: 'Inscription Boutiquier', lead: 'Ta boutique, tes articles, tes prix.', steps: ['boutique', 'articles', 'kyc', 'recap'] },
-    preparateur: { title: 'Inscription Préparateur', lead: 'Envoie ton dossier, on l’étudie.', steps: ['infos', 'pieces', 'kyc', 'recap'] },
-    livreur: { title: 'Inscription Livreur', lead: 'Filme ta moto et envoie tes papiers.', steps: ['infos', 'moto', 'kyc', 'recap'] },
+    grossiste: { title: 'Inscription Grossiste', lead: 'Ton dossier est vérifié par notre équipe.', steps: ['confirmer', 'entreprise', 'otp', 'documents', 'kyc', 'recap'] },
+    boutiquier: { title: 'Inscription Boutiquier', lead: 'Ta boutique, tes articles, tes prix.', steps: ['boutique', 'otp', 'articles', 'kyc', 'recap'] },
+    preparateur: { title: 'Inscription Préparateur', lead: 'Envoie ton dossier, on l’étudie.', steps: ['infos', 'otp', 'pieces', 'kyc', 'recap'] },
+    livreur: { title: 'Inscription Livreur', lead: 'Filme ta moto et envoie tes papiers.', steps: ['infos', 'otp', 'moto', 'kyc', 'recap'] },
   };
   const VILLES = ['Abidjan', 'Bouaké', 'Yamoussoukro', 'San-Pédro', 'Daloa', 'Korhogo', 'Man', 'Grand-Bassam', 'Gagnoa', 'Abengourou', 'Autre ville'];
   const STEP_NAMES = { identite: 'Toi', otp: 'Code', confirmer: 'Profil', entreprise: 'Entreprise', documents: 'Documents', recap: 'Envoi', boutique: 'Boutique', articles: 'Articles', infos: 'Informations', pieces: 'Pièces', moto: 'Moto', kyc: 'Identité' };
@@ -347,6 +347,7 @@
       const r = await fetch(hq() + '/api/auth/google', { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ credential: res.credential }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { MP.toast && MP.toast(j.error ? 'Google : ' + j.error : 'Connexion Google impossible'); return; }
+      S.googleCred = res.credential; // la session est ouverte à la création du compte, avec le numéro saisi
       Object.assign(S.data, { googleOk: true, email: j.email, prenom: S.data.prenom || j.prenom, nom: S.data.nom || j.nom, canal: 'E-mail' });
       save(); paintStep(0); MP.toast && MP.toast('Connecté avec Google');
     } catch (_) { MP.toast && MP.toast('Pas de connexion : réessaie'); }
@@ -375,9 +376,12 @@
     const verifyUrl = otpUrl('verifyUrl');
     if (verifyUrl) {
       try {
-        const r = await fetch(verifyUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify(Object.assign(otpWho(), { code })) });
+        const r = await fetch(verifyUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify(Object.assign(otpWho(), { code, tel: otpPhone() })) });
         if (r.status === 410 || r.status === 429) S.otp.tries = 4; // code expiré ou essais épuisés côté serveur : « Trop d’essais »
-        return r.ok;
+        if (!r.ok) return false;
+        const j = await r.json().catch(() => ({}));
+        if (j.token && MP.sync && MP.sync.setSession) MP.sync.setSession(j.token, { telVerifie: !byMail() });
+        return true;
       } catch (_) { return false; }
     }
     return false; // aucun service de codes : jamais de validation locale
@@ -480,6 +484,22 @@
     const btn = S.root.querySelector('.ins-next');
     btn.disabled = true; btn.classList.add('loading'); btn.innerHTML = '<span class="ins-spin" aria-hidden="true"></span>Envoi en cours…';
     await wait(reduce() ? 0 : 1200);
+    // connexion Google : session de l'appareil, liée au numéro saisi (sinon le HQ refuse les envois)
+    if (S.data.googleOk && !(MP.sync && MP.sync.hasSession && MP.sync.hasSession())) {
+      let ok = false;
+      if (S.googleCred) {
+        try {
+          const r = await fetch(hq() + '/api/auth/google', { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ credential: S.googleCred, tel: otpPhone() }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.token && MP.sync && MP.sync.setSession) { MP.sync.setSession(j.token, { telVerifie: false }); ok = true; }
+        } catch (_) {}
+      }
+      if (!ok) {
+        btn.disabled = false; btn.classList.remove('loading'); btn.textContent = 'Créer mon compte';
+        delete S.data.googleOk; S.googleCred = null; save();
+        MP.toast && MP.toast('La connexion Google a expiré : reconnecte-toi.'); history.back(); return;
+      }
+    }
     const d = Object.assign({}, S.data);
     // preuve de l'acceptation : version, date et heure (envoyée avec le dossier et gardée sur le téléphone)
     d.consentCgu = MP.legal ? MP.legal.record(S.id) : { version: '1.0', acceptedAt: new Date().toISOString() };
@@ -625,7 +645,7 @@
     if (S && S.id !== id) Object.values(S.files).forEach((f) => URL.revokeObjectURL(f.url));
     const keepFiles = S && S.id === id ? S.files : {};
     S = { id, step: 0, data: load(id), files: keepFiles, root };
-    if (id === 'menage') delete S.data.otpOk;
+    delete S.data.otpOk;
     document.title = `${FLOWS[id].title} · Ménagère Pro`;
     root.innerHTML = shell(p, FLOWS[id]);
     MP.univers.bindFallback(root);

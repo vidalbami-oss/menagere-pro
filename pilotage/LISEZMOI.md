@@ -2,6 +2,8 @@
 
 HQ est la tour de contrôle interne de l'équipe : une PWA installable, séparée de l'application Ménagère Pro et connectée à elle en temps réel. Elle ne doit jamais être exposée au public.
 
+**Sessions de l'application (sécurité)** : la clé `APP_KEY` est publique (elle est lisible dans l'appli) et n'identifie que le canal. Chaque téléphone reçoit un jeton de session après un code vérifié (SMS, WhatsApp ou e-mail) ou une connexion Google (`/api/otp/verify`, `/api/auth/google`). Sans ce jeton, aucun événement ni aucune pièce n'est accepté. Chaque numéro cité dans un événement doit être celui de la session, et l'identité (KYC) exige un numéro vérifié par SMS. Le flux des décisions s'ouvre avec un ticket de 60 s (`POST /api/app/ticket`) et ne reçoit que les décisions de ce téléphone. Tests : `node tools/securite-test.js`, `node tools/e2e.js`.
+
 La conformité est décrite dans [KYC-AML.md](KYC-AML.md) : vérification d'identité, règles anti-blanchiment, déclarations de soupçon et rôle « Conformité ».
 
 ## Lancer

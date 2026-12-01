@@ -222,7 +222,7 @@
     root.querySelectorAll('[data-auto-go]').forEach((el) => {
       timers.push(setTimeout(() => MP.go(el.dataset.autoGo), +(el.dataset.delay || 2500)));
     });
-    if ((screenId === space.start || (spaceId === 'boutique' && screenId === 'validated')) && role === spaceId) MP.store.setRegistered(spaceId);
+    // un espace professionnel n'est « validé » que par une décision du HQ (js/sync.js), jamais en ouvrant un écran (audit H5)
     if (typeof sc.init === 'function') sc.init(root.querySelector('.device, .stage'));
     if (MP.flow) MP.flow.enter(spaceId, screenId, root);
     if (MP.motion) MP.motion.enter(root);

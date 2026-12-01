@@ -52,7 +52,7 @@
         let sub = await reg.pushManager.getSubscription();
         if (sub && st().key && st().key !== key) { await sub.unsubscribe(); sub = null; } // clé changée : nouvel abonnement
         sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
-        const r = await fetch(SERVER + '/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: me(), subscription: sub.toJSON() }) });
+        const r = await fetch(SERVER + '/push/subscribe', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, MP.sync && MP.sync.authHeader ? MP.sync.authHeader() : {}), body: JSON.stringify({ role: me(), subscription: sub.toJSON() }) });
         if (!r.ok) throw new Error(r.status);
         save({ mode: 'push', role: me(), key, endpoint: sub.endpoint.slice(0, 60) });
       } catch (e) { console.warn('[push] abonnement impossible, alertes locales', e); save({ mode: 'local', role: me() }); }

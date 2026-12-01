@@ -2,7 +2,9 @@
    Sans argument : démarre un serveur local (PGlite en mémoire, pièces sur un disque temporaire) et le teste.
    Contre un déploiement : E2E_BASE=https://… E2E_APP_KEY=… E2E_EMAIL=… E2E_PASSWORD=… node tools/e2e.js
      (E2E_HEADER="nom: valeur" facultatif, par exemple pour la protection des déploiements de prévisualisation).
-   Parcours : événements de l'app (X-App-Key) → connexion opérateur → /api/state → pièces (entière et en morceaux)
+   Session de l'appareil (audit C1) : en local, le code est lu sur un faux WhatsApp démarré par le test ;
+     contre un déploiement : E2E_APP_TOKEN (jeton de session d'un téléphone de test) et E2E_TEL (son numéro).
+   Parcours : événements de l'app (X-App-Key + session) → connexion opérateur → /api/state → pièces (entière et en morceaux)
    → lien signé (lecture, Range, falsification) → décisions → sondage → flux de l'app → audit chaîné → bannissement.
    Le bannissement vient en dernier : contre un déploiement, l'IP de test reste bannie BAN_MINUTES. */
 const { spawn } = require('child_process');
@@ -32,15 +34,26 @@ async function req(method, p, { body, headers = {}, raw } = {}) {
   let json = null; try { json = JSON.parse(buf.toString('utf8')); } catch (_) {}
   return { status: r.status, json: json || {}, buf, headers: r.headers };
 }
-const app = (p, body) => req('POST', p, { body, headers: { 'X-App-Key': KEY } });
+let APP_TOKEN = process.env.E2E_APP_TOKEN || '';
+const auth = () => (APP_TOKEN ? { Authorization: 'Bearer ' + APP_TOKEN } : {});
+const app = (p, body) => req('POST', p, { body, headers: Object.assign({ 'X-App-Key': KEY }, auth()) });
+/* faux WhatsApp (serveur local) : garde le dernier code envoyé */
+const fakeWa = { codes: [] };
+function startFakeWhatsApp() {
+  return new Promise((resolve) => {
+    const srv = require('http').createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => { try { fakeWa.codes.push(JSON.parse(b).template.components[0].parameters[0].text); } catch (_) {} rs.writeHead(200, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify({ messages: [{ id: 'wamid.E2E' }] })); }); });
+    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function startLocal() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hq-e2e-'));
-  const env = Object.assign({}, process.env, { NODE_ENV: 'test', PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: dir, DB_MEMORY: '1', APP_KEY: KEY, ADMIN_EMAIL: EMAIL, ADMIN_PASSWORD: PASS, DEMO_OPERATORS: '0', TRUST_PROXY: '1', DATABASE_URL: process.env.E2E_DATABASE_URL || '', POSTGRES_URL: '', DB_SCHEMA: process.env.E2E_DB_SCHEMA || '', BLOB_READ_WRITE_TOKEN: '', LOGIN_MAX_FAILS: '5', BAN_STRIKES: '3', OTP_PROVIDER: 'meta', WHATSAPP_ACCESS_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '' });
+  const wa = await startFakeWhatsApp();
+  const env = Object.assign({}, process.env, { NODE_ENV: 'test', PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: dir, DB_MEMORY: '1', APP_KEY: KEY, ADMIN_EMAIL: EMAIL, ADMIN_PASSWORD: PASS, TRUST_PROXY: '1', OTP_PROVIDER: 'meta', WHATSAPP_API_BASE: `http://127.0.0.1:${wa.address().port}`, WHATSAPP_ACCESS_TOKEN: 'jeton-e2e', WHATSAPP_PHONE_NUMBER_ID: '123456789012345', WHATSAPP_OTP_TEMPLATE_NAME: 'menagere_pro_otp', DATABASE_URL: process.env.E2E_DATABASE_URL || '', POSTGRES_URL: '', DB_SCHEMA: process.env.E2E_DB_SCHEMA || '', BLOB_READ_WRITE_TOKEN: '', LOGIN_MAX_FAILS: '5', BAN_STRIKES: '3' });
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
-  for (let i = 0; i < 100; i++) { await wait(300); try { const r = await fetch(BASE + '/api/health'); if (r.ok) return { child, dir, log: () => log }; } catch (_) {} }
+  for (let i = 0; i < 100; i++) { await wait(300); try { const r = await fetch(BASE + '/api/health'); if (r.ok) return { child, dir, wa, log: () => log }; } catch (_) {} }
   console.log(log); throw new Error('le serveur local ne démarre pas');
 }
 
@@ -52,14 +65,17 @@ async function startLocal() {
     check((await req('GET', '/api/health')).json.ok === true, 'santé : /api/health');
     const bad = await req('POST', '/api/events', { body: [], headers: { 'X-App-Key': 'mauvaise-cle' } });
     check(bad.status === 401, 'clé application fausse : 401', bad.status);
-    // codes OTP WhatsApp (serveur local, sans configuration Meta : aucun message envoyé ; le service est testé par tools/otp-test.js)
+    const tel = process.env.E2E_TEL || '07' + String(Date.now()).slice(-8);
+    // session de l'appareil : sans elle, l'application ne peut rien envoyer (audit C1)
+    check((await app('/api/events', [])).status === 401, 'événements sans session : 401');
     if (!REMOTE) {
       check((await app('/api/otp/send', { phone: '123' })).status === 422, 'OTP : numéro invalide, 422');
-      const o = await app('/api/otp/send', { phone: '07 12 34 56 78', lang: 'fr' });
-      check(o.status === 503 && o.json.ok === false, 'OTP : WhatsApp non configuré, 503', o.status);
-      check((await app('/api/otp/verify', { phone: '0712345678', code: '123456' })).status === 410, 'OTP : vérification sans code envoyé, 410');
+      const o = await app('/api/otp/send', { phone: tel, lang: 'fr' });
+      check(o.status === 200 && fakeWa.codes.length === 1, 'OTP : code envoyé (faux WhatsApp local)', o.status);
+      const v = await app('/api/otp/verify', { phone: tel, code: fakeWa.codes[0] });
+      APP_TOKEN = v.json.token || '';
+      check(v.status === 200 && APP_TOKEN.length >= 40, 'OTP : code bon → session de l’appareil', v.status);
     }
-    const tel = '07' + String(Date.now()).slice(-8);
     const evs = [
       { id: `e2e-${RUN}-session`, type: 'session', role: 'livreur', at: Date.now(), data: { role: 'livreur' } },
       { id: `e2e-${RUN}-cmd`, type: 'commande', role: 'menagere', at: Date.now(), data: { id: `CMD-E2E-${RUN}`, client: 'Test E2E', quartier: 'Cocody', total: 12500, items: [1, 2], phone: tel } },
@@ -73,22 +89,22 @@ async function startLocal() {
 
     /* 2. Pièces : photo entière, vidéo en morceaux */
     const img = crypto.randomBytes(200 * 1024);
-    const up1 = await req('POST', `/api/uploads?ref=E2E&label=Photo%20du%20permis`, { raw: img, headers: { 'X-App-Key': KEY, 'Content-Type': 'image/jpeg' } });
+    const up1 = await req('POST', `/api/uploads?ref=E2E&label=Photo%20du%20permis`, { raw: img, headers: { ...auth(), 'X-App-Key': KEY, 'Content-Type': 'image/jpeg' } });
     check(up1.status === 201 && up1.json.complete === true, 'photo téléversée en une fois (201)', up1.json);
     const vid = crypto.randomBytes(9 * 1048576 + 12345), CH = 3.5 * 1048576;
     let vidId = null, part = 0, last = null;
     for (let off = 0; off < vid.length; off += CH, part++) {
       const chunk = vid.subarray(off, Math.min(vid.length, off + CH));
       last = part === 0
-        ? await req('POST', `/api/uploads?ref=E2E&label=Vid%C3%A9o&size=${vid.length}`, { raw: chunk, headers: { 'X-App-Key': KEY, 'Content-Type': 'video/mp4' } })
-        : await req('POST', `/api/uploads/${vidId}?part=${part}`, { raw: chunk, headers: { 'X-App-Key': KEY, 'Content-Type': 'video/mp4' } });
+        ? await req('POST', `/api/uploads?ref=E2E&label=Vid%C3%A9o&size=${vid.length}`, { raw: chunk, headers: { ...auth(), 'X-App-Key': KEY, 'Content-Type': 'video/mp4' } })
+        : await req('POST', `/api/uploads/${vidId}?part=${part}`, { raw: chunk, headers: { ...auth(), 'X-App-Key': KEY, 'Content-Type': 'video/mp4' } });
       if (part === 0) vidId = last.json.id;
       if (!last.json.ok) break;
     }
     check(last && last.json.complete === true && last.json.received === vid.length, `vidéo de ${(vid.length / 1048576).toFixed(1)} Mo envoyée en ${part} morceaux`, last && last.json);
-    const tooBig = await req('POST', `/api/uploads?ref=E2E&label=x&size=${200 * 1048576}`, { raw: Buffer.alloc(10), headers: { 'X-App-Key': KEY, 'Content-Type': 'video/mp4' } });
+    const tooBig = await req('POST', `/api/uploads?ref=E2E&label=x&size=${200 * 1048576}`, { raw: Buffer.alloc(10), headers: { ...auth(), 'X-App-Key': KEY, 'Content-Type': 'video/mp4' } });
     check(tooBig.status === 413, 'pièce au-delà du plafond annoncée : 413', tooBig.status);
-    const badType = await req('POST', `/api/uploads?ref=E2E&label=x`, { raw: Buffer.from('MZ'), headers: { 'X-App-Key': KEY, 'Content-Type': 'application/x-msdownload' } });
+    const badType = await req('POST', `/api/uploads?ref=E2E&label=x`, { raw: Buffer.from('MZ'), headers: { ...auth(), 'X-App-Key': KEY, 'Content-Type': 'application/x-msdownload' } });
     check(badType.status === 415, 'type de fichier refusé : 415', badType.status);
 
     /* 3. Inscription d'un livreur qui cite les pièces */
@@ -173,15 +189,17 @@ async function startLocal() {
     if (local) { local.child.kill(); if (ko) console.log('\n--- journal du serveur ---\n' + local.log().split('\n').filter((l) => !l.includes('[SECURITY_ALERT]')).slice(-40).join('\n')); fs.rmSync(local.dir, { recursive: true, force: true }); }
   }
   console.log(`\n${ok} OK · ${ko} échec(s)`);
+  if (local && local.wa) local.wa.close();
   process.exit(ko ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
 
 /* Flux SSE de l'application : décisions reçues pendant ~12 s */
 function appStream() {
-  return new Promise((resolve) => {
+  return new Promise(async (resolve) => {
     const got = [], ctl = new AbortController();
     setTimeout(() => { ctl.abort(); resolve(got); }, 12000);
-    fetch(`${BASE}/api/stream?client=app&key=${encodeURIComponent(KEY)}`, { signal: ctl.signal, headers: Object.assign({}, EXTRA, REMOTE ? {} : { 'X-Forwarded-For': IP }) }).then(async (r) => {
+    const t = await req('POST', '/api/app/ticket', { headers: Object.assign({ 'X-App-Key': KEY }, auth()) });
+    fetch(`${BASE}/api/stream?client=app&ticket=${encodeURIComponent(t.json.ticket || '')}`, { signal: ctl.signal, headers: Object.assign({}, EXTRA, REMOTE ? {} : { 'X-Forwarded-For': IP }) }).then(async (r) => {
       const dec = new TextDecoder(); let buf = '';
       for await (const c of r.body) {
         buf += dec.decode(c, { stream: true });

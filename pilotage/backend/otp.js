@@ -70,7 +70,7 @@ function payload(to, code, language) {
 
 /** Envoi par l'API Cloud de Meta. Renvoie l'identifiant du message ; lève une erreur lisible si Meta refuse. */
 async function sendMeta(to, code, language) {
-  const url = `https://graph.facebook.com/${W().API_VERSION}/${encodeURIComponent(W().PHONE_NUMBER_ID)}/messages`;
+  const url = `${String(W().API_BASE || 'https://graph.facebook.com').replace(/\/$/, '')}/${W().API_VERSION}/${encodeURIComponent(W().PHONE_NUMBER_ID)}/messages`;
   let r;
   try {
     r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + W().ACCESS_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(payload(to, code, language)), signal: AbortSignal.timeout(10000) });
@@ -154,7 +154,7 @@ const mailConfigured = () => !!(E().RESEND_API_KEY && E().FROM);
 /** Adresse e-mail normalisée (minuscules, sans espaces) ou null si elle est invalide. */
 function normalizeEmail(email) {
   const e = String(email == null ? '' : email).trim().toLowerCase();
-  return e.length <= 254 && /^[^s@]+@[^s@]+.[^s@]{2,}$/.test(e) ? e : null;
+  return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) ? e : null;
 }
 const MAIL = {
   fr: (code) => ({ subject: `Ton code Ménagère Pro : ${code}`, text: `Bonjour,

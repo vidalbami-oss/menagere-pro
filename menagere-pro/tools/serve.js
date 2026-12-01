@@ -16,4 +16,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': data.length });
     res.end(data);
   });
-}).listen(port, () => console.log(`Ménagère Pro → http://localhost:${port}`));
+}).listen(port, "127.0.0.1", () => console.log(`Ménagère Pro → http://localhost:${port}`)); // cet ordinateur seulement, pas le réseau local

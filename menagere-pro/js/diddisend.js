@@ -14,7 +14,9 @@
    passer par un petit serveur (proxy) qui ajoute la clé côté serveur. */
 (function () {
   const MP = window.MP;
-  const cfg = Object.assign({ baseUrl: '', apiKey: '', timeoutMs: 10000 }, (window.MP_CONFIG || {}).diddisend);
+  // jamais de clé d'API dans l'application (audit M8) : baseUrl = proxy serveur qui ajoute la clé ; la session de l'appareil l'authentifie
+  const cfg = Object.assign({ baseUrl: '', timeoutMs: 10000 }, (window.MP_CONFIG || {}).diddisend);
+  delete cfg.apiKey;
   const simulate = !cfg.baseUrl;
   const LABELS = {
     created: 'Course créée', assigned: 'Livreur assigné', picked_up: 'Colis récupéré',
@@ -27,7 +29,7 @@
     try {
       const res = await fetch(cfg.baseUrl.replace(/\/$/, '') + path, {
         method, signal: ctrl.signal,
-        headers: Object.assign({ 'Content-Type': 'application/json' }, cfg.apiKey ? { Authorization: 'Bearer ' + cfg.apiKey } : {}),
+        headers: Object.assign({ 'Content-Type': 'application/json' }, MP.sync && MP.sync.authHeader ? MP.sync.authHeader() : {}),
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!res.ok) throw new Error('DiddiSend ' + res.status);

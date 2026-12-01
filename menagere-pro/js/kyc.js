@@ -148,6 +148,8 @@
   }
   async function submit(wrap, btn) {
     const r = role(), d = saisie(r);
+    // le HQ refuse une vérification d'identité sans numéro vérifié par SMS (session de l'appareil)
+    if (MP.sync && MP.sync.enabled && MP.sync.telVerified && !MP.sync.telVerified()) { MP.toast && MP.toast('Pour vérifier ton identité, confirme d’abord ton numéro par SMS (inscription avec un code SMS).'); return; }
     err = validate(d);
     if (Object.keys(err).length) { paint(wrap); const b = wrap.querySelector('.ky-field.bad'); if (b) { b.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'center' }); b.classList.add('shake'); } return; }
     btn.disabled = true; btn.textContent = 'Envoi en cours…';

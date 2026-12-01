@@ -24,7 +24,7 @@ async function run_(force = false) {
   const now = Date.now(), done = [];
   if (force || await claim('maintenance:webhooks', 60e3, now)) { await webhooks.deliver(); done.push('webhooks'); }
   if (force || await claim('maintenance:purge', 10 * 60e3, now)) {
-    await sec.purgeSessions(); await shield.purge(now); await rt.purgePresence(now); await rt.purgeAppDecisions(now); await otp.purge(now);
+    await sec.purgeSessions(); await shield.purge(now); await rt.purgePresence(now); await rt.purgeAppDecisions(now); await otp.purge(now); await require('./appauth').purge(now);
     done.push('sessions, compteurs, présence, codes OTP');
   }
   if (force || await claim('maintenance:fichiers', 3600e3, now)) { const r = await files.purgeOrphans(now); done.push(`pièces orphelines : ${r.removed}`); }

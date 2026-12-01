@@ -19,6 +19,7 @@ const maintenance = require('./maintenance');
 const { later } = require('./bg');
 const otp = require('./otp');
 const google = require('./google');
+const appauth = require('./appauth');
 
 /* ---------- Configuration refusée en production (C1, M5) ---------- */
 function configErrors() {
@@ -84,13 +85,15 @@ async function readJsonSafe(req, ctx, max) {
 }
 
 /* ---------- Réception d'événements (app ou webhook) ---------- */
-async function ingest(list, source, ctx = {}) {
+async function ingest(list, source, ctx = {}, session) {
   const out = { received: 0, duplicates: 0, rejected: [] };
   for (const e of (Array.isArray(list) ? list : [list]).slice(0, 200)) {
     // contenu piégé (script, injection) : l'événement est refusé et signalé, le reste du lot passe.
     // Pas de point de bannissement ici : des milliers de téléphones partagent parfois la même IP d'opérateur mobile.
     const hit = shield.detectJson(e);
     if (hit) { await alerts.report({ severite: 'critique', type: hit.type, ip: ctx.ip, route: ctx.route, payload: hit.value, action: 'événement ' + (e && e.id ? String(e.id).slice(0, 60) : '') + ' refusé' }); out.rejected.push({ id: e && e.id, error: 'contenu refusé' }); continue; }
+    // canal application : l'événement doit correspondre à la session de l'appareil (audit C1)
+    if (source === 'app') { const why = appauth.check(session, e); if (why) { out.rejected.push({ id: e && e.id, error: why }); continue; } }
     let r; try { r = await events.receive(e, source); } catch (err) { r = { ok: false, error: 'erreur de traitement' }; console.error('[events]', err.message); }
     if (!r.ok) { out.rejected.push({ id: e && e.id, error: r.error }); continue; }
     if (r.duplicate) { out.duplicates++; continue; }
@@ -132,12 +135,15 @@ async function api(req, res, url, ctx) {
   if (p === '/api/events' && m === 'POST') {
     const g = await appGate(ctx, req.headers['x-app-key']); if (g) return send(res, g.code, { ok: false, error: g.error });
     if (await shield.limited('ev:' + ip, 240, 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes' });
-    return send(res, 202, Object.assign({ ok: true }, await ingest(await readJson(req, 4 * 1048576), 'app', ctx)));
+    const session = await appauth.fromReq(req);
+    if (!session) return send(res, 401, { ok: false, error: 'session requise : vérifie ton numéro ou ton e-mail' });
+    return send(res, 202, Object.assign({ ok: true }, await ingest(await readJson(req, 4 * 1048576), 'app', ctx, session)));
   }
   const um = /^\/api\/uploads(?:\/(F-[a-f0-9]{20}))?$/.exec(p);
   if (um && m === 'POST') {
     const g = await appGate(ctx, req.headers['x-app-key']); if (g) return send(res, g.code, { ok: false, error: g.error });
     if (await shield.limited('up:' + ip, 60, 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes' });
+    if (!(await appauth.fromReq(req))) { req.resume(); return send(res, 401, { ok: false, error: 'session requise' }); }
     const r = await files.upload(req, url, ip, (motif) => alerts.report({ severite: 'avertissement', type: 'quota_televersement', ip, route: ctx.route, payload: motif, action: 'téléversement refusé' }), um[1] || null);
     if (r.code >= 400) req.resume();
     return send(res, r.code, r.body);
@@ -151,6 +157,8 @@ async function api(req, res, url, ctx) {
     const b = await readJsonSafe(req, ctx, 4096);
     const who = b.email != null ? { email: b.email } : { phone: b.phone };
     const r = envoi ? await otp.send(who, b.lang) : await otp.verify(who, b.code);
+    // code bon : session de l'appareil (numéro vérifié si le code est arrivé par SMS ou WhatsApp, déclaré sinon)
+    if (!envoi && r.code === 200) r.body.token = b.email != null ? await appauth.issue({ tel: b.tel, telVerifie: false, email: otp.normalizeEmail(b.email) }) : await appauth.issue({ tel: b.phone, telVerifie: true });
     return send(res, r.code, r.body);
   }
   // connexion avec Google : POST { credential } (jeton d'identité Google Identity Services) → e-mail vérifié, nom, prénom
@@ -159,6 +167,7 @@ async function api(req, res, url, ctx) {
     if (await shield.limited('google:' + ip, 30, 10 * 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes, réessaie plus tard' });
     const b = await readJsonSafe(req, ctx, 8192);
     const r = await google.verify(b.credential);
+    if (r.code === 200) r.body.token = await appauth.issue({ tel: b.tel, telVerifie: false, email: r.body.email });
     return send(res, r.code, r.body);
   }
   if (p === '/api/webhooks/app' && m === 'POST') {
@@ -169,8 +178,19 @@ async function api(req, res, url, ctx) {
     return send(res, 202, Object.assign({ ok: true }, await ingest(body.events || body, 'webhook', ctx)));
   }
   if (p === '/api/stream' && url.searchParams.get('client') === 'app') {
-    const g = await appGate(ctx, url.searchParams.get('key')); if (g) return send(res, g.code, { ok: false, error: g.error });
-    return rt.appStream(req, res, { ip });
+    const s = await appauth.fromTicket(url.searchParams.get('ticket'));
+    if (!s) { await shield.fail('appticket:' + ip, ctx, 'ticket_application_invalide'); return send(res, 401, { ok: false, error: 'ticket invalide' }); }
+    return rt.appStream(req, res, { ip, tel: s.tel });
+  }
+  // session de l'application : ticket du flux (60 s), état, déconnexion
+  if (p.startsWith('/api/app/')) {
+    const g = await appGate(ctx, req.headers['x-app-key']); if (g) return send(res, g.code, { ok: false, error: g.error });
+    const s = await appauth.fromReq(req);
+    if (!s) return send(res, 401, { ok: false, error: 'session requise' });
+    if (p === '/api/app/ticket' && m === 'POST') return send(res, 200, { ok: true, ticket: appauth.ticket(s) });
+    if (p === '/api/app/me' && m === 'GET') return send(res, 200, { ok: true, telVerifie: !!s.tel_verifie, email: !!s.email, expiresAt: s.expires_at });
+    if (p === '/api/app/logout' && m === 'POST') { await appauth.end(s); return send(res, 200, { ok: true }); }
+    return send(res, 404, { ok: false, error: 'route inconnue' });
   }
   const fm = /^\/api\/files\/(F-[a-f0-9]{20})$/.exec(p);
   if (fm && m === 'GET') {
@@ -231,7 +251,7 @@ async function api(req, res, url, ctx) {
     const [st, ops, aud, presence, conformite, cur] = await Promise.all([
       events.state(op), all('SELECT * FROM operateurs ORDER BY created_at'), sec.can(op, 'audit.lire') ? audit.list({ limit: 500 }) : [], rt.presence(), aml.state(op), cursors()]);
     st.operateurs = ops.map((o) => { const x = sec.publicOp(o); return { id: x.id, nom: x.nom, email: sec.can(op, 'operateurs.gerer') ? x.email : undefined, role: x.roleLabel, roleCode: x.role, espaces: x.espaces, zones: x.zones, actif: x.actif }; });
-    st.audit = aud.map(auditRow);
+    st.audit = auditFor(op, aud).map(auditRow);
     st.presence = presence;
     st.conformite = conformite;
     st.cursors = cur;
@@ -244,7 +264,7 @@ async function api(req, res, url, ctx) {
     await rt.touch('hq:' + op.id, 'hq');
     const [evs, presence, cur] = await Promise.all([events.since(after, 200), rt.presence(), cursors()]);
     const out = { events: evs.filter((ev) => events.visible(op, ev)).map(feedOf), presence, cursors: cur };
-    if (aAfter != null && sec.can(op, 'audit.lire')) out.audit = (await all('SELECT seq, at, operateur, action, cible_type, cible_id, cible, detail, hash FROM audit WHERE seq > ? ORDER BY seq LIMIT 200', +aAfter || 0)).map(auditRow);
+    if (aAfter != null && sec.can(op, 'audit.lire')) out.audit = auditFor(op, await all('SELECT seq, at, operateur, action, cible_type, cible_id, cible, detail, hash FROM audit WHERE seq > ? ORDER BY seq LIMIT 200', +aAfter || 0)).map(auditRow);
     if (dAfter != null) out.decisions = (await all('SELECT seq, payload FROM app_decisions WHERE seq > ? ORDER BY seq LIMIT 100', +dAfter || 0)).map((d) => db.json(d.payload, {})).filter((d) => sec.inScope(op, events.ROLE_PROFIL[d.role] || d.role, null));
     if (mAfter != null && sec.can(op, 'aml.lire')) out.aml = (await all('SELECT id FROM aml_alertes WHERE created_at > ? ORDER BY created_at LIMIT 100', +mAfter || 0)).map((a) => a.id);
     return send(res, 200, out);
@@ -256,7 +276,7 @@ async function api(req, res, url, ctx) {
   }
   if (p === '/api/audit') {
     if (!sec.can(op, 'audit.lire')) return send(res, 403, { ok: false, error: 'accès refusé' });
-    return send(res, 200, { audit: (await audit.list({ operateur: url.searchParams.get('operateur'), action: url.searchParams.get('action'), since: url.searchParams.get('since'), limit: url.searchParams.get('limit') })).map(auditRow) });
+    return send(res, 200, { audit: auditFor(op, await audit.list({ operateur: url.searchParams.get('operateur'), action: url.searchParams.get('action'), since: url.searchParams.get('since'), limit: url.searchParams.get('limit') })).map(auditRow) });
   }
   if (p === '/api/audit/verify') {
     if (!sec.can(op, 'audit.lire')) return send(res, 403, { ok: false, error: 'accès refusé' });
@@ -306,6 +326,9 @@ async function api(req, res, url, ctx) {
   return send(res, 404, { ok: false, error: 'route inconnue' });
 }
 const list = (v) => { const a = (Array.isArray(v) ? v : [v]).filter(Boolean).map((x) => String(x).slice(0, 40)); return a.length ? a : ['*']; };
+// journal : les lignes de conformité (KYC, AML, déclarations de soupçon) ne sont visibles qu'avec « aml.lire » (audit M3)
+const amlRow = (a) => a.cible_type === 'aml' || a.cible_type === 'kyc' || /soupçon|AML|Identité (vérifiée|refusée)|Criblage|Compte (suspendu|réactivé)/.test(a.action || '');
+const auditFor = (op, rows) => (sec.can(op, 'aml.lire') ? rows : rows.filter((a) => !amlRow(a)));
 const auditRow = (a) => ({ seq: a.seq, at: a.at, operateur: a.operateur, action: a.action, cible: a.cible || '', detail: a.detail || '', hash: a.hash });
 
 // une adresse mal formée ne doit jamais arrêter le serveur

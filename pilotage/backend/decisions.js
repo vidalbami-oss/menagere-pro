@@ -92,8 +92,9 @@ async function publish(op, dec, a, dossier) {
   rt.broadcast('hq', 'decision', msg, { filter: (c) => !dossier || inScope(c.op, dossier.profil, dossier.commune) });
   if (a) rt.broadcast('hq', 'audit', a, { filter: (c) => can(c.op, 'audit.lire') });
   // Application : même format que le relais d'origine { target, role, action, reason, operator }
-  const app = { target: dec.target, role: dec.role, action: dec.action, reason: dec.reason, operator: op.nom, at: msg.at };
-  await rt.toApp(app);
+  // pas de nom d'opérateur vers l'application ; seul le téléphone du dossier la reçoit (audit C3)
+  const app = { target: dec.target, role: dec.role, action: dec.action, reason: dec.reason, operator: 'Équipe Ménagère Pro', at: msg.at };
+  await rt.toApp(app, dossier ? dossier.tel : null);
   await webhooks.enqueue(Object.assign({ type: 'decision', profil: ROLE_PROFIL[dec.role] || dec.role }, app));
 }
 

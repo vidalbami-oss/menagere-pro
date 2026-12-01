@@ -8,6 +8,9 @@
                                      → envoie à tous les abonnés du rôle (ou à un seul abonnement)
      GET  /push/health
    Sécurité : PUSH_ADMIN_KEY (en-tête X-Push-Key) exigé sur /push/send hors localhost.
+   Abonnement (audit M7) : session de l'application exigée (Authorization: Bearer <jeton>), vérifiée auprès du HQ
+   (PUSH_HQ_URL + /api/app/me, avec PUSH_APP_KEY) ; hors localhost, sans PUSH_HQ_URL l'abonnement est refusé.
+   CORS : PUSH_CORS (adresse de l'application), jamais « * » hors développement.
    Normes : VAPID (RFC 8292, JWT ES256) et chiffrement aes128gcm (RFC 8291 / RFC 8188).
    En production : appeler /push/send depuis le back-end quand une commande est attribuée à un rôle
    (ou intégrer ces fonctions au back-end), et stocker les abonnements en base. */
@@ -102,16 +105,29 @@ if (process.argv.includes('--self-test')) {
   process.exit(out === msg && okSig ? 0 : 1);
 }
 
+/* Session de l'application, vérifiée par le HQ (GET /api/app/me). En local sans PUSH_HQ_URL : acceptée (développement). */
+async function sessionOk(req) {
+  const auth = String(req.headers.authorization || '');
+  if (!process.env.PUSH_HQ_URL) return isLocal(req);
+  if (!/^Bearer [\w-]{20,100}$/.test(auth)) return false;
+  try {
+    const r = await fetch(process.env.PUSH_HQ_URL.replace(/\/$/, '') + '/api/app/me', { headers: { Authorization: auth, 'X-App-Key': process.env.PUSH_APP_KEY || '' }, signal: AbortSignal.timeout(8000) });
+    return r.ok;
+  } catch (_) { return false; }
+}
+
 http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', process.env.PUSH_CORS || '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Push-Key');
+  const origin = req.headers.origin || '';
+  if (process.env.PUSH_CORS ? process.env.PUSH_CORS.split(',').includes(origin) : /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Push-Key, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/push/vapid') return send(res, 200, { publicKey: VAPID.publicKey });
-    if (url.pathname === '/push/health') return send(res, 200, { ok: true, abonnements: subs.length, parRole: subs.reduce((o, s) => (o[s.role] = (o[s.role] || 0) + 1, o), {}) });
+    if (url.pathname === '/push/health') return send(res, 200, isLocal(req) ? { ok: true, abonnements: subs.length, parRole: subs.reduce((o, s) => (o[s.role] = (o[s.role] || 0) + 1, o), {}) } : { ok: true });
     if (url.pathname === '/push/subscribe' && req.method === 'POST') {
+      if (!(await sessionOk(req))) return send(res, 401, { ok: false, error: 'session requise' });
       const { role, subscription: s } = await readJson(req);
       if (!['grossiste', 'boutique', 'preparateur', 'livreur'].includes(role) || !s || !/^https:\/\//.test(s.endpoint) || !s.keys || !s.keys.p256dh || !s.keys.auth) return send(res, 400, { ok: false, error: 'abonnement invalide' });
       subs = subs.filter((x) => x.endpoint !== s.endpoint); subs.push({ role, endpoint: s.endpoint, keys: s.keys, at: Date.now() }); persist();

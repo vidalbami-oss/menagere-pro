@@ -2,7 +2,9 @@
    Même événement reçu deux fois (nouvel essai, double canal) : ignoré grâce à l'identifiant unique. */
 const crypto = require('crypto');
 const { all, get, run, tx, lock, json } = require('./db');
-const { signedFileUrl, inScope } = require('./security');
+const { signedFileUrl, inScope, can } = require('./security');
+// pièces d'identité (recto, verso, selfie, justificatif de domicile, pièces KYC) : réservées aux rôles « kyc.lire » (audit H3)
+const IDENTITY = /pi[eè]ce d.identit|identit[ée] (recto|verso)|selfie|^photo$|domicile|(KYC)/i;
 const aml = require('./aml');
 
 const s = (v, n = 200) => (v == null ? null : String(v).slice(0, n));
@@ -228,7 +230,8 @@ async function state(op) {
   const dossiers = D.map((d) => {
     const base = { id: d.id, profil: d.profil, statut: d.statut, nom: d.nom, tel: fmtTel(d.tel), commune: d.commune || '', at: d.created_at, source: 'app', checks: json(d.checks, {}) };
     base.fichiers = {}; base.fichiersMime = {};
-    (fi.get(d.id) || []).forEach((f) => { base.fichiers[f.label] = signedFileUrl(f.id); base.fichiersMime[f.label] = f.mime; });
+    const idOk = can(op, 'kyc.lire', d.profil);
+    (fi.get(d.id) || []).forEach((f) => { if (IDENTITY.test(f.label) && !idOk) { base.fichiers[f.label + ' (réservé à la vérification)'] = null; return; } base.fichiers[f.label] = signedFileUrl(f.id); base.fichiersMime[f.label] = f.mime; });
     if (d.profil === 'grossiste') { const x = g.get(d.id) || {}; Object.assign(base, { responsable: x.responsable, adresse: x.adresse, geo: x.geo_lat != null ? `GPS ${x.geo_lat}, ${x.geo_lng}${x.geo_precision_m ? ` (± ${x.geo_precision_m} m)` : ''}` : '', rccm: x.rccm || '', rccmVerifie: !!x.rccm_verifie }); }
     if (d.profil === 'boutiquier') { const x = b.get(d.id) || {}; Object.assign(base, { responsable: x.gerant, adresse: x.adresse, articles: (arts.get(d.id) || []).map((a) => ({ id: a.id, nom: a.nom, prix: a.prix, ref: a.prix_reference, photo: a.photo_file_id ? signedFileUrl(a.photo_file_id) : null, ok: a.controle === 'refuse' ? false : null })) }); if (x.photo_file_id) base.fichiers['Photo de la boutique'] = signedFileUrl(x.photo_file_id); }
     if (d.profil === 'preparateur') { const x = pr.get(d.id); if (x) Object.assign(base, { marche: x.marche, experience: x.experience }); }

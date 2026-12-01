@@ -374,7 +374,7 @@
     const el = sheet('logout', 'Me déconnecter', `<p class="nt-big">Tu veux vraiment te déconnecter&nbsp;?</p><p class="nt-hint">Tu pourras te reconnecter avec ton numéro et un code SMS.</p>`,
       { back: true, foot: '<button type="button" class="nt-btn danger big" data-yes>Oui, me déconnecter</button><button type="button" class="nt-btn soft big" data-nt-back>Non, rester connecté</button>' });
     el._back = openSettings;
-    el.querySelector('[data-yes]').addEventListener('click', () => { closeSheet(true); MP.store.setRole(null); location.hash = '#/'; });
+    el.querySelector('[data-yes]').addEventListener('click', () => { closeSheet(true); if (MP.sync && MP.sync.logout) MP.sync.logout(); MP.store.setRole(null); location.hash = '#/'; });
   }
   function openHelp() {
     const r = me();

@@ -268,7 +268,7 @@ async function decide(op, body, ip) {
       const niveau = +body.niveau === 3 && ['grossiste', 'boutiquier'].includes(k.profil) ? 3 : 2;
       if (niveau === 3 && k.profil === 'grossiste' && k.dossier_id && !((await get('SELECT rccm_verifie FROM grossistes WHERE dossier_id = ?', k.dossier_id)) || {}).rccm_verifie) return fail(422, 'niveau 3 : registre du commerce à vérifier d’abord');
       await run("UPDATE kyc SET statut = 'verifie', niveau = ?, verifie_par = ?, verifie_at = ?, motif = NULL, updated_at = ? WHERE sujet = ?", niveau, op.id, now, now, k.sujet);
-      const au = await audit.write(op, `Identité vérifiée (niveau ${niveau})`, { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, `${k.piece_type || ''} ${k.piece_num || ''}`.trim(), ip);
+      const au = await audit.write(op, `Identité vérifiée (niveau ${niveau})`, { type: 'kyc', id: k.sujet, label: `${k.nom || ''} (${k.profil})` }, `${k.piece_type || ''} ${mask(k.piece_num)}`.trim(), ip);
       await app(op, { target: k.sujet, role: k.profil, action: 'kyc', niveau, reason: '' });
       await hq(op, au, { kind: action, id: k.sujet });
       return { ok: true, audit: au, niveau };
@@ -299,13 +299,14 @@ async function decide(op, body, ip) {
 }
 // HQ : ligne d'audit + signal « conformité » (les opérateurs concernés rechargent leur état)
 async function hq(op, au, msg) {
-  rt.broadcast('hq', 'audit', { seq: au.seq, at: au.at, operateur: au.operateur, action: au.action, cible: au.cible || '', detail: au.detail || '', hash: au.hash }, { filter: (c) => can(c.op, 'audit.lire') });
+  rt.broadcast('hq', 'audit', { seq: au.seq, at: au.at, operateur: au.operateur, action: au.action, cible: au.cible || '', detail: au.detail || '', hash: au.hash }, { filter: (c) => can(c.op, 'aml.lire') });
   rt.broadcast('hq', 'aml', Object.assign({ at: Date.now(), operator: op.nom }, msg), { filter: (c) => can(c.op, 'aml.lire') || can(c.op, 'kyc.lire') });
 }
 // Application : décision au même format que les dossiers { target, role, action, reason, operator, at }
 async function app(op, d) {
   const m = Object.assign({ operator: 'Équipe Ménagère Pro', at: Date.now() }, d);
-  await rt.toApp(m);
+  // seul le téléphone de la personne concernée reçoit la décision (audit C3) : sujet = « profil|numéro »
+  await rt.toApp(m, String(d.target || '').split('|')[1] || null);
   await webhooks.enqueue(Object.assign({ type: 'decision', profil: d.role }, m));
 }
 

@@ -400,3 +400,22 @@ CREATE TABLE IF NOT EXISTS otp_codes (
   envoye_at  BIGINT  NOT NULL
 );
 CREATE INDEX IF NOT EXISTS otp_codes_expire ON otp_codes (expire_at);
+
+-- Sessions de l'application (audit C1, C3, H7) : délivrées par le HQ après un code vérifié (téléphone ou e-mail)
+-- ou une connexion Google. token_hash = SHA-256 du jeton (jamais stocké en clair).
+-- tel : 10 chiffres ; tel_verifie = 1 seulement si le code a été reçu sur ce numéro.
+CREATE TABLE IF NOT EXISTS app_sessions (
+  token_hash  TEXT    PRIMARY KEY,
+  tel         TEXT,
+  tel_verifie INTEGER NOT NULL DEFAULT 0,
+  email       TEXT,
+  created_at  BIGINT  NOT NULL,
+  expires_at  BIGINT  NOT NULL,
+  vu_at       BIGINT
+);
+CREATE INDEX IF NOT EXISTS app_sessions_tel ON app_sessions (tel);
+CREATE INDEX IF NOT EXISTS app_sessions_expire ON app_sessions (expires_at);
+-- destinataire d'une décision envoyée à l'application : numéro (10 chiffres) de la personne concernée ;
+-- NULL = message sans donnée personnelle (intervention de l'équipe dans un fil de discussion)
+ALTER TABLE app_decisions ADD COLUMN IF NOT EXISTS dest TEXT;
+CREATE INDEX IF NOT EXISTS app_decisions_dest ON app_decisions (dest, seq);

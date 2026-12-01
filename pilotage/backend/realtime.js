@@ -26,11 +26,12 @@ const purgePresence = (now = Date.now()) => run('DELETE FROM presence WHERE vu_a
 const device = (ip, ua) => 'app:' + crypto.createHash('sha256').update(`${ip}|${ua || ''}`).digest('hex').slice(0, 16);
 
 /* ---------- Décisions vers l'application (en base, lues par chaque flux) ---------- */
-const toApp = (msg) => run('INSERT INTO app_decisions (at, payload) VALUES (?, ?)', Date.now(), JSON.stringify(msg));
+// dest : numéro (10 chiffres) de la personne concernée ; null = message sans donnée personnelle (audit C3)
+const toApp = (msg, dest = null) => run('INSERT INTO app_decisions (at, payload, dest) VALUES (?, ?, ?)', Date.now(), JSON.stringify(msg), dest ? String(dest).replace(/\D/g, '').slice(-10) : null);
 const purgeAppDecisions = (now = Date.now()) => run('DELETE FROM app_decisions WHERE at < ?', now - 7 * 86400e3);
 
 /* Flux SSE de l'application. maxMs : durée avant fermeture volontaire (Vercel : sous la durée maximale de la fonction). */
-async function appStream(req, res, { ip, maxMs = cfg.VERCEL ? 50e3 : 0, everyMs = 3000 }) {
+async function appStream(req, res, { ip, tel, maxMs = cfg.VERCEL ? 50e3 : 0, everyMs = 3000 }) {
   const key = device(ip, req.headers['user-agent']);
   let after = +(req.headers['last-event-id'] || 0);
   if (!after) after = (await get('SELECT COALESCE(MAX(seq), 0) AS m FROM app_decisions')).m;
@@ -43,7 +44,8 @@ async function appStream(req, res, { ip, maxMs = cfg.VERCEL ? 50e3 : 0, everyMs 
     await new Promise((r) => setTimeout(r, everyMs));
     if (!open) break;
     try {
-      for (const d of await all('SELECT seq, payload FROM app_decisions WHERE seq > ? ORDER BY seq LIMIT 100', after)) { after = d.seq; res.write(`id: ${d.seq}\nevent: decision\ndata: ${d.payload}\n\n`); }
+      // seulement les décisions de cet appareil (son numéro) et les messages sans donnée personnelle
+      for (const d of await all('SELECT seq, payload FROM app_decisions WHERE seq > ? AND (dest IS NULL OR dest = ?) ORDER BY seq LIMIT 100', after, tel || '-')) { after = d.seq; res.write(`id: ${d.seq}\nevent: decision\ndata: ${d.payload}\n\n`); }
       res.write(': ping\n\n');
       await touch(key, 'app');
     } catch (e) { console.error('[flux app]', e.message); break; }

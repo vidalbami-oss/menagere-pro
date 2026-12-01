@@ -59,7 +59,9 @@
   }
 
   /* ---------- Petits composants ---------- */
-  const chip = (s) => `<span class="pl-chip s-${s}">${{ en_attente: 'En attente', valide: 'Validé', refuse: 'Refusé', pieces: 'Pièce demandée' }[s] || PL.STATUT[s] || s}</span>`;
+  const chip = (s) => `<span class="pl-chip s-${String(s).replace(/[^a-z_]/g, '')}">${esc({ en_attente: 'En attente', valide: 'Validé', refuse: 'Refusé', pieces: 'Pièce demandée' }[s] || PL.STATUT[s] || s)}</span>`;
+  // image sûre : photo intégrée (data:image/…) ou lien du HQ (même origine, /api/files/… ou assets/) ; sinon rien (audit M4)
+  const safeImg = (u) => { const v = String(u || ''); return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) || /^(\/api\/files\/F-[a-f0-9]{20}\?[\w=&%.-]+|assets\/[\w./-]+)$/.test(v) || v.startsWith(location.origin + '/api/files/') ? esc(v) : ''; };
   const src = (s) => s === 'app' ? '<span class="pl-src app">App</span>' : s === 'pilotage' ? '<span class="pl-src op">HQ</span>' : '<span class="pl-src sim">Simulation</span>';
   const kpi = (label, value, sub, tone = '', go = '') => `<${go ? `a href="${go}"` : 'div'} class="pl-kpi ${tone}"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</${go ? 'a' : 'div'}>`;
   const tabs = (id, list) => `<div class="pl-tabs" role="tablist">${list.map(([k, l, n]) => `<button role="tab" aria-selected="${(tab[id] || list[0][0]) === k}" class="${(tab[id] || list[0][0]) === k ? 'on' : ''}" data-tab="${id}:${k}">${l}${n != null ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
@@ -210,7 +212,7 @@
     const counts = all.reduce((o, l) => (o[l.mode] = (o[l.mode] || 0) + 1, o), {});
     const L = all.filter((l) => (modeFilter === '*' || l.mode === modeFilter) && match(l.client, l.text));
     return `<div class="pl-filters" role="toolbar" aria-label="Mode de la Liste Magique">${[['*', 'Tous les modes', all.length], ...['write', 'photo', 'scan', 'voice'].map((m) => [m, `${MODE_ICON[m]} ${PL.MODE[m]}`, counts[m] || 0])].map(([k, l, n]) => `<button class="pl-filter${modeFilter === k ? ' on' : ''}" data-mode-f="${k}" aria-pressed="${modeFilter === k}">${l} <b>${n}</b></button>`).join('')}</div>
-      ${L.length ? `<div class="pl-lists">${L.map((l) => `<article class="pl-list">${modeChip(l.mode)}${l.photo ? `<img src="${l.photo}" alt="Photo de la liste" data-zoom>` : ''}<div><b>${esc(l.client)}</b><p>${esc(l.text || '(photo seule)')}</p><small>${ago(l.at)} ${src(l.source)}</small></div></article>`).join('')}</div>` : '<p class="pl-empty">Aucune liste pour ce mode.</p>'}`;
+      ${L.length ? `<div class="pl-lists">${L.map((l) => `<article class="pl-list">${modeChip(l.mode)}${safeImg(l.photo) ? `<img src="${safeImg(l.photo)}" alt="Photo de la liste" data-zoom>` : ''}<div><b>${esc(l.client)}</b><p>${esc(l.text || '(photo seule)')}</p><small>${ago(l.at)} ${src(l.source)}</small></div></article>`).join('')}</div>` : '<p class="pl-empty">Aucune liste pour ce mode.</p>'}`;
   }
   /* Ménage : vérification facultative (photo + zone de localisation) */
   const menVerif = (d) => { const n = (d.photo ? 1 : 0) + (d.zone && d.zone.commune ? 1 : 0); return n === 2 ? { label: 'Profil vérifié', cls: 'valide' } : n === 1 ? { label: 'Partielle · 1/2', cls: 'pieces' } : { label: 'Non commencée', cls: 'neutre' }; };
@@ -223,7 +225,7 @@
   function menVerifHtml(d) {
     const z = d.zone || {}, v = menVerif(d), geo = z.geo && z.geo.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
     const initials = esc(((d.prenom || '')[0] || '') + ((d.nomFamille || '')[0] || ''));
-    const photo = d.photo && String(d.photo).startsWith('data:') ? `<img src="${d.photo}" alt="Photo du ménage" data-zoom>` : initials;
+    const photo = safeImg(d.photo) ? `<img src="${safeImg(d.photo)}" alt="Photo du ménage" data-zoom>` : initials;
     const lm = lastMode(d);
     return `<h3>Vérification facultative <span class="pl-chip s-${v.cls}">${v.label}</span></h3>
       <div class="pl-verif">
@@ -316,7 +318,7 @@
       <dt>PPE</dt><dd>${esc(k.ppe || '—')}${k.ppeFonction ? ' · ' + esc(k.ppeFonction) : ''}</dd>${k.fonds ? `<dt>Origine des fonds</dt><dd>${esc(k.fonds)}</dd>` : ''}
       <dt>Consigne selfie</dt><dd>${esc(k.geste || '—')}</dd><dt>Risque</dt><dd>${risk(k.risqueNiveau, k.risque)}</dd><dt>Reçu</dt><dd>${dt(k.soumisAt)}</dd>
       ${k.verifieAt ? `<dt>Décision</dt><dd>${dt(k.verifieAt)} · ${esc(k.verifiePar)}${k.motif ? ' · ' + esc(k.motif) : ''}</dd>` : ''}</dl>
-      ${f.length ? `<div class="pl-files">${f.map(([n, u]) => `<figure class="pl-file"><img src="${u}" alt="${esc(n)}" data-zoom><figcaption>${n === 'selfie' ? 'Selfie (consigne ci-dessus)' : 'Pièce d’identité'}</figcaption></figure>`).join('')}</div>` : '<p class="pl-muted">Photos non transmises (relais injoignable au moment de l’envoi).</p>'}
+      ${f.length ? `<div class="pl-files">${f.map(([n, u]) => `<figure class="pl-file"><img src="${esc(u)}" alt="${esc(n)}" data-zoom><figcaption>${n === 'selfie' ? 'Selfie (consigne ci-dessus)' : 'Pièce d’identité'}</figcaption></figure>`).join('')}</div>` : '<p class="pl-muted">Photos non transmises (relais injoignable au moment de l’envoi).</p>'}
       ${k.criblage.length ? `<div class="pl-screen${k.fauxPositif ? ' ok' : ''}"><b>${k.fauxPositif ? 'Correspondance levée (faux positif)' : '⚠ Correspondance sur une liste de sanctions'}</b>${k.criblage.map((h) => `<span>${esc(h.nom)} · ${esc(h.source)}${h.reference ? ' · ' + esc(h.reference) : ''}</span>`).join('')}</div>` : '<div class="pl-screen ok"><b>Criblage : aucune correspondance</b><span>Listes de sanctions consultées automatiquement.</span></div>'}`;
   }
   async function confDecide(body, ok) {
@@ -400,9 +402,9 @@
       const mime = (d.fichiersMime || {})[label] || '';
       const isVid = /vidéo/i.test(label) || mime.startsWith('video/');
       const media = !url ? `<span class="pl-nofile">${d.source === 'app' && !backend() ? 'Fichier gardé sur le téléphone (démo)' : 'Pièce non transmise'}</span>`
-        : mime.startsWith('video/') ? `<video src="${url}" controls preload="metadata" playsinline aria-label="${esc(label)}"></video>`
+        : mime.startsWith('video/') ? `<video src="${esc(url)}" controls preload="metadata" playsinline aria-label="${esc(label)}"></video>`
         : mime === 'application/pdf' ? `<a class="pl-nofile" href="${url}" target="_blank" rel="noopener">📄 Ouvrir le PDF</a>`
-        : `<img src="${url}" alt="${esc(label)}" data-zoom>${isVid ? `<span class="pl-play">▶ ${d.videoDuree || '?'} s</span>` : ''}`;
+        : `<img src="${esc(url)}" alt="${esc(label)}" data-zoom>${isVid ? `<span class="pl-play">▶ ${d.videoDuree || '?'} s</span>` : ''}`;
       return `<figure class="pl-file${isVid ? ' vid' : ''}">${media}<figcaption>${esc(label)}${isVid && d.videoDuree && d.videoDuree < 5 ? ' · <span class="pl-warn">trop courte : demander un tour complet</span>' : ''}</figcaption></figure>`;
     }).join('')}</div>`;
   }
@@ -417,7 +419,7 @@
     const checks = (CHECKS[d.profil] || (() => []))(d);
     const info = d.profil === 'menage' ? [['Nom', d.nomFamille], ['Prénom', d.prenom], ['E-mail', d.email || '—'], ['Ville', d.ville], ['Téléphone', d.tel]].filter(([, v]) => v)
       : [['Téléphone', d.tel], ['Responsable', d.responsable], ['Commune', d.commune], ['Adresse', d.adresse], ['Position', d.geo], ['Marché', d.marche], ['Expérience', d.experience], ['Véhicule', [d.vehicule, d.immat].filter(Boolean).join(' · ')], ['Permis', d.permis]].filter(([, v]) => v);
-    const arts = d.articles && d.articles.length ? `<h3>Articles, photos et prix</h3><div class="pl-arts">${d.articles.map((a, i) => { const e = a.ref ? Math.round(((a.prix - a.ref) / a.ref) * 100) : null; return `<div class="pl-art${a.ok === false ? ' off' : ''}">${a.photo ? `<img src="${a.photo}" alt="" data-zoom>` : '<span class="pl-nofile sm">Sans photo</span>'}<div><b>${esc(a.nom)}</b><span>${F(a.prix)}${e != null ? ` <em class="${Math.abs(e) > 30 ? 'pl-warn' : 'pl-muted'}">${e > 0 ? '+' : ''}${e} % vs référence</em>` : ''}</span></div><button class="pl-mini" data-art="${i}">${a.ok === false ? 'Réactiver' : 'Refuser'}</button></div>`; }).join('')}</div>` : '';
+    const arts = d.articles && d.articles.length ? `<h3>Articles, photos et prix</h3><div class="pl-arts">${d.articles.map((a, i) => { const e = a.ref ? Math.round(((a.prix - a.ref) / a.ref) * 100) : null; return `<div class="pl-art${a.ok === false ? ' off' : ''}">${a.photo ? `<img src="${esc(a.photo)}" alt="" data-zoom>` : '<span class="pl-nofile sm">Sans photo</span>'}<div><b>${esc(a.nom)}</b><span>${F(a.prix)}${e != null ? ` <em class="${Math.abs(e) > 30 ? 'pl-warn' : 'pl-muted'}">${e > 0 ? '+' : ''}${e} % vs référence</em>` : ''}</span></div><button class="pl-mini" data-art="${i}">${a.ok === false ? 'Réactiver' : 'Refuser'}</button></div>`; }).join('')}</div>` : '';
     const rccm = d.profil === 'grossiste' ? `<div class="pl-rccm ${d.rccm ? (d.rccmVerifie ? 'ok' : 'todo') : 'none'}">${rcBadge(d)}${d.rccm ? `<b>N° ${esc(d.rccm)}</b><span>${d.rccmVerifie ? 'Registre contrôlé.' : 'Renseigné : à vérifier avant validation.'}</span>${d.rccmVerifie ? '' : '<button class="pl-btn sm" data-rccm>Marquer « RC Vérifié »</button>'}` : '<span>Facultatif : vérifier la localisation et le dossier avant de décider.</span>'}</div>` : '';
     const map = d.geo ? (() => { const m = d.geo.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/); return m ? `<a class="pl-map" href="https://www.openstreetmap.org/?mlat=${m[1]}&mlon=${m[2]}#map=17/${m[1]}/${m[2]}" target="_blank" rel="noopener"><span class="pl-pin"></span><span>${esc(d.geo)} · ouvrir la carte</span></a>` : ''; })() : '';
     const decided = d.statut === 'valide' || d.statut === 'refuse';
@@ -604,7 +606,7 @@
       const ed = t.closest('[data-edit-op]'); if (ed) { openOperator(ed.dataset.editOp); return; }
       if (t.closest('[data-add-op]')) { openOperator(null); return; }
       if (t.closest('[data-export]')) { const rows = [['date', 'operateur', 'action', 'cible', 'detail'], ...db().audit.map((a) => [new Date(a.at).toISOString(), a.operateur, a.action, a.cible, a.detail])]; const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'journal-audit.csv'; a.click(); return; }
-      const z = t.closest('[data-zoom]'); if (z && !t.closest('.pl-modal')) { modal(`<header class="pl-m-head"><h2>Aperçu</h2><button class="pl-x" data-close aria-label="Fermer">×</button></header><div class="pl-m-body"><img class="pl-zoom" src="${z.src}" alt=""></div>`); }
+      const z = t.closest('[data-zoom]'); if (z && !t.closest('.pl-modal')) { modal(`<header class="pl-m-head"><h2>Aperçu</h2><button class="pl-x" data-close aria-label="Fermer">×</button></header><div class="pl-m-body"><img class="pl-zoom" src="${esc(z.src)}" alt=""></div>`); }
     });
     document.addEventListener('change', (e) => {
       if (e.target.matches('[data-rolefilter]')) { roleFilter = e.target.value; render(); }
