@@ -1,0 +1,472 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Ménagère Pro (centre de pilotage HQ)",
+    "version": "2026-12-01",
+    "description": "API publiée sur Vercel (pilotage/backend/http.js). Canal application : en-tête X-App-Key. Routes des opérateurs (interne HQ) : Authorization: Bearer <token>. Horodatages en millisecondes, montants en francs CFA entiers, messages d'erreur en français. Voir API_MOBILE_DOCS.md et MOBILE_INTEGRATION_GUIDE.md."
+  },
+  "servers": [
+    { "url": "https://menagere-pro-hq.vercel.app", "description": "Production (Vercel)" },
+    { "url": "http://localhost:5180", "description": "Local : cd pilotage && npm run dev (clé dev-app-key)" }
+  ],
+  "tags": [
+    { "name": "Application", "description": "Canal application, à utiliser par l'app mobile (X-App-Key)" },
+    { "name": "Serveur à serveur", "description": "Webhooks signés HMAC, pour un back-end" },
+    { "name": "Opérateurs", "description": "Interface interne du HQ (Bearer). Hors application grand public" }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Application"],
+        "summary": "Santé du service",
+        "description": "Sans jeton : { ok: true }. Avec un jeton d'opérateur : compteurs internes en plus.",
+        "security": [{}, { "bearerOperateur": [] }],
+        "responses": {
+          "200": { "description": "Service disponible", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" }, "example": { "ok": true } } } },
+          "503": { "$ref": "#/components/responses/Indisponible" }
+        }
+      }
+    },
+    "/api/otp/send": {
+      "post": {
+        "tags": ["Application"],
+        "summary": "Envoyer un code de vérification (SMS Orange ou WhatsApp)",
+        "security": [{ "appKey": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OtpSendRequest" }, "example": { "phone": "07 12 34 56 78", "lang": "fr" } } }
+        },
+        "responses": {
+          "200": { "description": "Code envoyé", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OtpSendResponse" }, "example": { "ok": true, "canal": "sms", "expiresIn": 300 } } } },
+          "400": { "$ref": "#/components/responses/Refusee" },
+          "401": { "$ref": "#/components/responses/CleInvalide" },
+          "422": { "description": "Numéro invalide", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "numéro de téléphone invalide" } } } },
+          "429": { "description": "Trop de codes (30 s entre deux envois, 5 par heure et par numéro)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "examples": { "attente": { "value": { "ok": false, "error": "un code vient d’être envoyé, patiente 30 secondes" } }, "heure": { "value": { "ok": false, "error": "trop de codes demandés pour ce numéro, réessaie dans une heure" } } } } } },
+          "502": { "description": "Le fournisseur a refusé l'envoi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "envoi du code impossible, réessaie" } } } },
+          "503": { "description": "Aucun fournisseur configuré", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "envoi des codes indisponible (service non configuré)" } } } }
+        }
+      }
+    },
+    "/api/otp/verify": {
+      "post": {
+        "tags": ["Application"],
+        "summary": "Vérifier le code saisi",
+        "description": "200 = numéro vérifié. Aucun jeton n'est renvoyé. Le code est à usage unique.",
+        "security": [{ "appKey": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OtpVerifyRequest" }, "example": { "phone": "0712345678", "code": "482913" } } }
+        },
+        "responses": {
+          "200": { "description": "Code correct", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" }, "example": { "ok": true } } } },
+          "401": { "description": "Code faux (ou clé d'application invalide)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OtpVerifyError" }, "example": { "ok": false, "error": "code incorrect", "restants": 3 } } } },
+          "410": { "description": "Code expiré, épuisé ou déjà utilisé", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "code expiré ou trop d’essais, demande un nouveau code" } } } },
+          "422": { "description": "Numéro ou format du code invalide", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "code à 6 chiffres attendu" } } } },
+          "429": { "$ref": "#/components/responses/TropDeRequetes" }
+        }
+      }
+    },
+    "/api/events": {
+      "post": {
+        "tags": ["Application"],
+        "summary": "Envoyer un ou plusieurs événements de l'application",
+        "description": "200 événements au plus et 4 Mo au plus par requête. Un id déjà reçu est ignoré (déduplication). Réponse 202 même si des événements sont refusés : lire rejected.",
+        "security": [{ "appKey": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "oneOf": [{ "$ref": "#/components/schemas/AppEvent" }, { "type": "array", "maxItems": 200, "items": { "$ref": "#/components/schemas/AppEvent" } }] },
+              "example": [
+                { "id": "7f9c2e1a-5b3d-4c8e-9a10-2b6f4d8e1c33", "type": "profil_menage", "role": "menagere", "at": 1764600000000, "data": { "prenom": "Awa", "nom": "Koné", "tel": "0712345678", "otp": true, "zone": { "commune": "Cocody", "quartier": "Angré" } } },
+                { "id": "c1d2e3f4-0000-4a4a-9b9b-123456789abc", "type": "commande", "role": "menagere", "data": { "id": "CMD-042", "client": "Awa K.", "quartier": "Angré", "total": 18500, "items": [{ "nom": "Riz 5 kg", "qte": 1, "prix": 6500 }] } }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "202": { "description": "Lot traité", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EventsResponse" }, "example": { "ok": true, "received": 1, "duplicates": 0, "rejected": [{ "id": "c1d2e3f4-0000-4a4a-9b9b-123456789abc", "error": "données incomplètes pour commande" }] } } } },
+          "400": { "$ref": "#/components/responses/JsonInvalide" },
+          "401": { "$ref": "#/components/responses/CleInvalide" },
+          "413": { "$ref": "#/components/responses/TropGros" },
+          "429": { "$ref": "#/components/responses/TropDeRequetes" },
+          "500": { "$ref": "#/components/responses/ErreurServeur" }
+        }
+      },
+      "get": {
+        "tags": ["Opérateurs"],
+        "summary": "Sondage des opérateurs (toutes les ~3 s)",
+        "security": [{ "bearerOperateur": [] }],
+        "parameters": [
+          { "name": "after", "in": "query", "schema": { "type": "integer", "default": 0 }, "description": "Dernier seq d'événement reçu" },
+          { "name": "audit", "in": "query", "schema": { "type": "integer" }, "description": "Dernier seq d'audit (permission audit.lire)" },
+          { "name": "decision", "in": "query", "schema": { "type": "integer" }, "description": "Dernier seq de décision" },
+          { "name": "aml", "in": "query", "schema": { "type": "integer" }, "description": "Dernière date d'alerte AML en ms (permission aml.lire)" }
+        ],
+        "responses": {
+          "200": { "description": "Nouveautés depuis les curseurs", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PollResponse" } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" }
+        }
+      }
+    },
+    "/api/uploads": {
+      "post": {
+        "tags": ["Application"],
+        "summary": "Téléverser une pièce entière, ou son premier morceau",
+        "description": "Corps = octets bruts du fichier, Content-Type exact. 4,4 Mo au plus par requête sur Vercel : au-delà, indiquer size et envoyer la suite par /api/uploads/{id}?part=n (morceaux de 3,5 Mo conseillés). Pièce non rattachée à un dossier supprimée après 24 h.",
+        "security": [{ "appKey": [] }],
+        "parameters": [
+          { "name": "label", "in": "query", "schema": { "type": "string", "maxLength": 80 }, "example": "Pièce d’identité (KYC)" },
+          { "name": "ref", "in": "query", "schema": { "type": "string", "maxLength": 80 }, "description": "Référence du dossier" },
+          { "name": "size", "in": "query", "schema": { "type": "integer" }, "description": "Taille totale en octets, obligatoire si le fichier est découpé" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Fichier" },
+        "responses": {
+          "200": { "description": "Premier morceau reçu, suite attendue", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadResponse" }, "example": { "ok": true, "id": "F-3f2a9c0b1d4e5f60718a", "size": 25165824, "mime": "video/mp4", "received": 3670016, "complete": false, "next": 1 } } } },
+          "201": { "description": "Fichier complet", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadResponse" }, "example": { "ok": true, "id": "F-3f2a9c0b1d4e5f60718a", "size": 482113, "mime": "image/jpeg", "received": 482113, "complete": true, "next": null } } } },
+          "400": { "description": "Fichier vide", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "fichier vide" } } } },
+          "401": { "$ref": "#/components/responses/CleInvalide" },
+          "413": { "description": "Fichier ou morceau trop lourd", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "fichier trop lourd" } } } },
+          "415": { "$ref": "#/components/responses/TypeRefuse" },
+          "429": { "description": "Trop de requêtes ou plus de 500 Mo en 24 h", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "trop de fichiers envoyés aujourd’hui" } } } },
+          "500": { "$ref": "#/components/responses/ErreurServeur" },
+          "507": { "description": "Stockage plein", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "stockage plein, réessaie plus tard" } } } }
+        }
+      }
+    },
+    "/api/uploads/{id}": {
+      "post": {
+        "tags": ["Application"],
+        "summary": "Envoyer le morceau suivant d'une pièce",
+        "security": [{ "appKey": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/FichierId" },
+          { "name": "part", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 }, "description": "Numéro du morceau (1, 2, …), dans l'ordre" }
+        ],
+        "requestBody": { "$ref": "#/components/requestBodies/Fichier" },
+        "responses": {
+          "200": { "description": "Morceau reçu (complete = true au dernier)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadResponse" } } } },
+          "400": { "description": "Morceau vide", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "morceau vide" } } } },
+          "401": { "$ref": "#/components/responses/CleInvalide" },
+          "404": { "description": "Pièce inconnue, déjà complète ou de type différent", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "pièce introuvable ou déjà complète" } } } },
+          "409": { "description": "Morceau hors ordre ou déjà reçu", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadConflict" }, "example": { "ok": false, "error": "morceau 2 attendu", "next": 2, "received": 7340032 } } } },
+          "410": { "description": "Envoi commencé il y a plus de 6 h", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "envoi expiré, recommence" } } } },
+          "413": { "$ref": "#/components/responses/TropGros" },
+          "415": { "$ref": "#/components/responses/TypeRefuse" },
+          "429": { "$ref": "#/components/responses/TropDeRequetes" }
+        }
+      }
+    },
+    "/api/stream": {
+      "get": {
+        "tags": ["Application"],
+        "summary": "Flux SSE des décisions du HQ (client=app)",
+        "description": "Server-Sent Events. Événements : hello, decision (data = DecisionApp, id = seq), commentaires « : ping ». Fermé par le serveur après environ 50 s sur Vercel : se reconnecter avec Last-Event-ID. Non filtré par utilisateur : filtrer sur target. Avec client absent et ticket=…, flux des opérateurs (serveur Node local seulement ; 410 sur Vercel).",
+        "parameters": [
+          { "name": "client", "in": "query", "required": true, "schema": { "type": "string", "enum": ["app"] } },
+          { "name": "key", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Clé d'application (EventSource ne peut pas envoyer d'en-tête)" },
+          { "name": "Last-Event-ID", "in": "header", "schema": { "type": "integer" }, "description": "Dernier id reçu, pour reprendre (décisions gardées 7 jours)" }
+        ],
+        "responses": {
+          "200": { "description": "Flux d'événements", "content": { "text/event-stream": { "schema": { "type": "string" }, "example": "retry: 3000\n\nevent: hello\ndata: {\"at\":1764600000000}\n\nid: 1284\nevent: decision\ndata: {\"target\":\"DOS-4F1A2B3C4D\",\"role\":\"livreur\",\"action\":\"valider\",\"operator\":\"Didier Kouamé\",\"at\":1764600012345}\n\n" } } },
+          "401": { "$ref": "#/components/responses/CleInvalide" },
+          "410": { "description": "Flux des opérateurs indisponible sur Vercel", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "flux indisponible ici : transport « poll »" } } } },
+          "429": { "$ref": "#/components/responses/TropDeRequetes" }
+        }
+      }
+    },
+    "/api/ws": {
+      "get": {
+        "tags": ["Opérateurs"],
+        "summary": "WebSocket des opérateurs (serveur Node local seulement)",
+        "description": "Ouverture par ticket (POST /api/auth/stream-ticket). Sur Vercel, répond 410 : l'interface HQ utilise le sondage GET /api/events.",
+        "parameters": [{ "name": "ticket", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "101": { "description": "Passage en WebSocket" },
+          "401": { "description": "Ticket invalide", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "ticket invalide" } } } },
+          "410": { "description": "Indisponible sur Vercel", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "flux indisponible ici : transport « poll »" } } } }
+        }
+      }
+    },
+    "/api/files/{id}": {
+      "get": {
+        "tags": ["Application"],
+        "summary": "Lire une pièce par lien signé (6 h)",
+        "description": "Liens produits par le HQ pour ses opérateurs. Accepte Range (lecture partielle).",
+        "parameters": [
+          { "$ref": "#/components/parameters/FichierId" },
+          { "name": "exp", "in": "query", "required": true, "schema": { "type": "integer" }, "description": "Expiration en ms" },
+          { "name": "sig", "in": "query", "required": true, "schema": { "type": "string" }, "description": "HMAC-SHA256 hexadécimal" },
+          { "name": "Range", "in": "header", "schema": { "type": "string" }, "example": "bytes=0-1048575" }
+        ],
+        "responses": {
+          "200": { "description": "Contenu du fichier", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+          "206": { "description": "Contenu partiel", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+          "403": { "description": "Lien expiré ou falsifié", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "lien expiré" } } } },
+          "404": { "description": "Pièce absente ou incomplète" },
+          "416": { "description": "Plage demandée invalide" },
+          "429": { "$ref": "#/components/responses/TropDeRequetes" }
+        }
+      }
+    },
+    "/api/webhooks/app": {
+      "post": {
+        "tags": ["Serveur à serveur"],
+        "summary": "Événements envoyés par un back-end, signés HMAC",
+        "description": "En-tête X-MP-Signature: t=<ms>,v1=<hex HMAC-SHA256(WEBHOOK_SECRET, t + '.' + corps brut)>, tolérance 5 min.",
+        "security": [{ "signatureWebhook": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "oneOf": [{ "type": "object", "required": ["events"], "properties": { "events": { "type": "array", "items": { "$ref": "#/components/schemas/AppEvent" } } } }, { "type": "array", "items": { "$ref": "#/components/schemas/AppEvent" } }, { "$ref": "#/components/schemas/AppEvent" }] } } }
+        },
+        "responses": {
+          "202": { "description": "Lot traité", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EventsResponse" } } } },
+          "400": { "$ref": "#/components/responses/JsonInvalide" },
+          "401": { "description": "Signature absente, invalide ou expirée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "signature invalide ou expirée" } } } }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Opérateurs"],
+        "summary": "Connexion d'un opérateur",
+        "description": "Jeton opaque valable 12 h, sans jeton de rafraîchissement. Révoqué si l'IP et le User-Agent changent tous les deux.",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": {
+          "200": { "description": "Connecté", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+          "400": { "$ref": "#/components/responses/Refusee" },
+          "401": { "description": "Identifiants faux", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "e-mail ou mot de passe incorrect" } } } },
+          "429": { "description": "Trop d'essais", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "trop d’essais, réessaie plus tard" } } } }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Opérateurs"], "summary": "Déconnexion", "security": [{ "bearerOperateur": [] }],
+        "responses": { "200": { "$ref": "#/components/responses/OkSimple" }, "401": { "$ref": "#/components/responses/NonConnecte" } }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": ["Opérateurs"], "summary": "Opérateur connecté", "security": [{ "bearerOperateur": [] }],
+        "responses": {
+          "200": { "description": "Profil", "content": { "application/json": { "schema": { "type": "object", "required": ["ok", "me"], "properties": { "ok": { "type": "boolean", "enum": [true] }, "me": { "$ref": "#/components/schemas/Operateur" } } } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/Suspendu" }
+        }
+      }
+    },
+    "/api/auth/stream-ticket": {
+      "post": {
+        "tags": ["Opérateurs"], "summary": "Ticket de flux (60 s, usage unique ; serveur Node local)", "security": [{ "bearerOperateur": [] }],
+        "responses": {
+          "200": { "description": "Ticket", "content": { "application/json": { "schema": { "type": "object", "required": ["ok", "ticket"], "properties": { "ok": { "type": "boolean" }, "ticket": { "type": "string" } } } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" }
+        }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "tags": ["Opérateurs"], "summary": "État complet du HQ, limité au périmètre (etat.lire)", "security": [{ "bearerOperateur": [] }],
+        "responses": {
+          "200": { "description": "État", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/State" } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/AccesRefuse" }
+        }
+      }
+    },
+    "/api/decisions": {
+      "post": {
+        "tags": ["Opérateurs"], "summary": "Décider : dossier, article, message, identité, alerte AML", "security": [{ "bearerOperateur": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/Decision" }, { "$ref": "#/components/schemas/DecisionConformite" }] }, "examples": {
+            "valider": { "value": { "action": "valider", "target": "DOS-4F1A2B3C4D", "checks": { "plaque": true, "etat": true, "papiers": true } } },
+            "refuser": { "value": { "action": "refuser", "target": "DOS-4F1A2B3C4D", "reason": "Photo du permis illisible." } },
+            "kyc": { "value": { "action": "kyc_valider", "target": "livreur|0712345678" } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Décision enregistrée et diffusée", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "statut": { "type": "string" }, "audit": { "type": "object" } } } } } },
+          "400": { "description": "Action inconnue", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorCode" }, "example": { "ok": false, "code": 400, "error": "action inconnue" } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/AccesRefuse" },
+          "404": { "description": "Cible introuvable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorCode" } } } },
+          "409": { "description": "Déjà traité ou compte suspendu", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorCode" }, "example": { "ok": false, "code": 409, "error": "alerte déjà traitée" } } } },
+          "422": { "description": "Motif manquant", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorCode" }, "example": { "ok": false, "code": 422, "error": "motif obligatoire : il est envoyé à la personne" } } } }
+        }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "tags": ["Opérateurs"], "summary": "Journal d'audit (audit.lire)", "security": [{ "bearerOperateur": [] }],
+        "parameters": [
+          { "name": "operateur", "in": "query", "schema": { "type": "string" } },
+          { "name": "action", "in": "query", "schema": { "type": "string" } },
+          { "name": "since", "in": "query", "schema": { "type": "integer" }, "description": "Depuis (ms)" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 500 } }
+        ],
+        "responses": {
+          "200": { "description": "Lignes d'audit", "content": { "application/json": { "schema": { "type": "object", "required": ["audit"], "properties": { "audit": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEntry" } } } } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/AccesRefuse" }
+        }
+      }
+    },
+    "/api/audit/verify": {
+      "get": {
+        "tags": ["Opérateurs"], "summary": "Vérifier la chaîne de hachage de l'audit (audit.lire)", "security": [{ "bearerOperateur": [] }],
+        "responses": {
+          "200": { "description": "Résultat", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "checked": { "type": "integer" }, "head": { "type": "string" }, "brokenAt": { "type": "integer" } } }, "examples": { "intacte": { "value": { "ok": true, "checked": 311, "head": "9c1f…" } }, "alteree": { "value": { "ok": false, "brokenAt": 120, "checked": 119 } } } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/AccesRefuse" }
+        }
+      }
+    },
+    "/api/operateurs": {
+      "post": {
+        "tags": ["Opérateurs"], "summary": "Créer un opérateur (operateurs.gerer)", "security": [{ "bearerOperateur": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreerOperateur" }, "example": { "nom": "Compte de test mobile", "email": "test-mobile@menagerepro.ci", "role": "lecture", "password": "au-moins-10-caracteres", "espaces": ["*"], "zones": ["*"] } } } },
+        "responses": {
+          "201": { "description": "Créé", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "id": { "type": "string", "example": "OP-M4K2Z9AB12" } } } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/ReserveSupervision" },
+          "409": { "description": "E-mail déjà utilisé", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "e-mail déjà utilisé" } } } },
+          "422": { "description": "Champs manquants", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "nom, e-mail, rôle et mot de passe (10 caractères minimum) requis" } } } }
+        }
+      }
+    },
+    "/api/operateurs/{id}": {
+      "patch": {
+        "tags": ["Opérateurs"], "summary": "Modifier un opérateur (operateurs.gerer)", "security": [{ "bearerOperateur": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^OP-[\\w-]+$" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ModifierOperateur" } } } },
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkSimple" },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/ReserveSupervision" },
+          "404": { "description": "Opérateur inconnu", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" }, "example": { "ok": false } } } },
+          "422": { "description": "Valeur refusée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "mot de passe trop court" } } } }
+        }
+      }
+    },
+    "/api/security": {
+      "get": {
+        "tags": ["Opérateurs"], "summary": "Bannissements et journal de sécurité (securite.lire)", "security": [{ "bearerOperateur": [] }],
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 200, "maximum": 2000 } },
+          { "name": "ip", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Sécurité", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "bans": { "type": "array", "items": { "type": "object" } }, "logs": { "type": "array", "items": { "type": "object" } } } } } } },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/ReserveSupervision" }
+        }
+      }
+    },
+    "/api/security/unban": {
+      "post": {
+        "tags": ["Opérateurs"], "summary": "Lever un bannissement (securite.gerer)", "security": [{ "bearerOperateur": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["cle"], "properties": { "cle": { "type": "string", "pattern": "^(ip|op):[\\w.:-]{1,80}$", "example": "ip:203.0.113.7" }, "motif": { "type": "string", "maxLength": 200 } } } } } },
+        "responses": {
+          "200": { "$ref": "#/components/responses/OkSimple" },
+          "401": { "$ref": "#/components/responses/NonConnecte" },
+          "403": { "$ref": "#/components/responses/ReserveSupervision" },
+          "422": { "description": "Clé mal formée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "clé « ip:… » ou « op:… » attendue" } } } }
+        }
+      }
+    },
+    "/api/cron/maintenance": {
+      "get": {
+        "tags": ["Opérateurs"], "summary": "Maintenance quotidienne (Vercel Cron, Bearer CRON_SECRET)", "security": [{ "bearerCron": [] }],
+        "responses": {
+          "200": { "description": "Maintenance faite", "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "type": "boolean" }, "done": {} } } } } },
+          "401": { "description": "Secret absent ou faux", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" }, "example": { "ok": false } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "appKey": { "type": "apiKey", "in": "header", "name": "X-App-Key", "description": "Clé du canal application (même valeur pour toutes les installations, à demander à l'équipe ; dev-app-key en local)" },
+      "bearerOperateur": { "type": "http", "scheme": "bearer", "description": "Jeton opaque d'opérateur (POST /api/auth/login), 12 h, sans refresh" },
+      "bearerCron": { "type": "http", "scheme": "bearer", "description": "CRON_SECRET (Vercel Cron)" },
+      "signatureWebhook": { "type": "apiKey", "in": "header", "name": "X-MP-Signature", "description": "t=<ms>,v1=<hex HMAC-SHA256(WEBHOOK_SECRET, t + '.' + corps)>" }
+    },
+    "parameters": {
+      "FichierId": { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^F-[a-f0-9]{20}$" }, "example": "F-3f2a9c0b1d4e5f60718a" }
+    },
+    "requestBodies": {
+      "Fichier": {
+        "required": true,
+        "description": "Octets bruts. Images et PDF : 15 Mo au plus ; vidéos : 60 Mo au plus ; 4,4 Mo au plus par requête sur Vercel.",
+        "content": {
+          "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
+          "image/png": { "schema": { "type": "string", "format": "binary" } },
+          "image/webp": { "schema": { "type": "string", "format": "binary" } },
+          "image/heic": { "schema": { "type": "string", "format": "binary" } },
+          "application/pdf": { "schema": { "type": "string", "format": "binary" } },
+          "video/mp4": { "schema": { "type": "string", "format": "binary" } },
+          "video/quicktime": { "schema": { "type": "string", "format": "binary" } },
+          "video/webm": { "schema": { "type": "string", "format": "binary" } }
+        }
+      }
+    },
+    "responses": {
+      "OkSimple": { "description": "Fait", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" }, "example": { "ok": true } } } },
+      "CleInvalide": { "description": "Clé d'application absente ou fausse", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "clé application manquante ou invalide" } } } },
+      "NonConnecte": { "description": "Jeton absent, expiré ou révoqué", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "connexion requise" } } } },
+      "AccesRefuse": { "description": "Permission manquante (5 refus en 10 min suspendent le compte)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "accès refusé" } } } },
+      "ReserveSupervision": { "description": "Réservé à la supervision", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "réservé à la supervision" } } } },
+      "Suspendu": { "description": "Compte suspendu par la sécurité", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "compte suspendu par la sécurité, contacte la supervision" } } } },
+      "TropDeRequetes": { "description": "Limite de débit ou verrouillage temporaire", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "trop de requêtes" } } } },
+      "JsonInvalide": { "description": "Corps non JSON", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "JSON invalide" } } } },
+      "Refusee": { "description": "Contenu suspect bloqué par le bouclier", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "requête refusée" } } } },
+      "TropGros": { "description": "Corps trop lourd", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "trop gros" } } } },
+      "TypeRefuse": { "description": "Type de fichier refusé", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "type de fichier refusé" } } } },
+      "ErreurServeur": { "description": "Erreur interne", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "erreur serveur" } } } },
+      "Indisponible": { "description": "Serveur mal configuré", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "ok": false, "error": "serveur mal configuré (voir les journaux)" } } } }
+    },
+    "schemas": {
+      "Ok": { "type": "object", "required": ["ok"], "properties": { "ok": { "type": "boolean" } } },
+      "Error": { "type": "object", "required": ["ok", "error"], "properties": { "ok": { "type": "boolean", "enum": [false] }, "error": { "type": "string" } } },
+      "ErrorCode": { "allOf": [{ "$ref": "#/components/schemas/Error" }, { "type": "object", "properties": { "code": { "type": "integer" } } }] },
+      "Health": { "type": "object", "required": ["ok"], "properties": { "ok": { "type": "boolean" }, "uptime": { "type": "integer" }, "base": { "type": "string" }, "pieces": { "type": "string" }, "events": { "type": "integer" }, "presence": { "type": "object" }, "webhooksEnAttente": { "type": "integer" } } },
+      "Role": { "type": "string", "enum": ["menagere", "boutique", "grossiste", "preparateur", "livreur"] },
+      "Profil": { "type": "string", "enum": ["menage", "boutiquier", "grossiste", "preparateur", "livreur"] },
+      "Telephone": { "type": "string", "description": "Numéro ivoirien : 10 chiffres commençant par 01, 05, 07, 21, 25 ou 27 ; +225, 00225 ou 225 facultatif ; espaces, points, tirets et parenthèses ignorés", "example": "07 12 34 56 78" },
+      "OtpSendRequest": { "type": "object", "required": ["phone"], "properties": { "phone": { "$ref": "#/components/schemas/Telephone" }, "lang": { "type": "string", "enum": ["fr", "en"], "default": "fr" } } },
+      "OtpSendResponse": { "type": "object", "required": ["ok", "canal", "expiresIn"], "properties": { "ok": { "type": "boolean", "enum": [true] }, "canal": { "type": "string", "enum": ["sms", "whatsapp"] }, "expiresIn": { "type": "integer", "description": "Secondes", "example": 300 } } },
+      "OtpVerifyRequest": { "type": "object", "required": ["phone", "code"], "properties": { "phone": { "$ref": "#/components/schemas/Telephone" }, "code": { "type": "string", "pattern": "^\\d{6}$" } } },
+      "OtpVerifyError": { "allOf": [{ "$ref": "#/components/schemas/Error" }, { "type": "object", "properties": { "restants": { "type": "integer" } } }] },
+      "AppEvent": {
+        "type": "object",
+        "required": ["type", "data"],
+        "description": "Champs obligatoires de data selon le type : inscription (profil, data) ; kyc (profil, tel) ; profil_menage (tel) ; commande (id) ; commande_statut (id, status) ; rupture (item ou title) ; notification (title) ; chat (thread, from, text) ; liste_magique (mode) ; prix (boutique, article, apres) ; dispo (boutique, article, statut) ; lot (grossiste, nom) ; sonnerie (role, commande, statut). Détail : models.ts.",
+        "properties": {
+          "id": { "type": "string", "maxLength": 80, "description": "Unique côté app (UUID conseillé) : déduplication" },
+          "type": { "type": "string", "enum": ["inscription", "kyc", "profil_menage", "commande", "commande_statut", "rupture", "notification", "chat", "liste_magique", "liste_photo", "prix", "dispo", "lot", "session", "sonnerie"] },
+          "role": { "allOf": [{ "$ref": "#/components/schemas/Role" }], "nullable": true },
+          "at": { "type": "integer", "description": "Horodatage de l'appareil (ms)" },
+          "data": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "EventsResponse": { "type": "object", "required": ["ok", "received", "duplicates", "rejected"], "properties": { "ok": { "type": "boolean" }, "received": { "type": "integer" }, "duplicates": { "type": "integer" }, "rejected": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "error": { "type": "string" } } } } } },
+      "UploadResponse": { "type": "object", "required": ["ok", "id", "size", "mime", "received", "complete", "next"], "properties": { "ok": { "type": "boolean" }, "id": { "type": "string", "pattern": "^F-[a-f0-9]{20}$" }, "size": { "type": "integer" }, "mime": { "type": "string" }, "received": { "type": "integer" }, "complete": { "type": "boolean" }, "next": { "type": "integer", "nullable": true } } },
+      "UploadConflict": { "allOf": [{ "$ref": "#/components/schemas/Error" }, { "type": "object", "properties": { "next": { "type": "integer" }, "received": { "type": "integer" } } }] },
+      "DecisionApp": { "type": "object", "required": ["target", "role", "action", "operator", "at"], "properties": { "target": { "type": "string", "description": "DOS-… (dossier), « <profil>|<tel> » (KYC), fil de chat ou rupture" }, "role": { "type": "string" }, "action": { "type": "string", "enum": ["valider", "refuser", "demander", "alerte", "rccm", "article", "kyc", "kyc_refus", "suspendre", "reactiver"] }, "reason": { "type": "string" }, "operator": { "type": "string" }, "at": { "type": "integer" }, "niveau": { "type": "integer" }, "statut": { "type": "string" } } },
+      "RoleOperateur": { "type": "string", "enum": ["superviseur", "validation", "conformite", "support", "logistique", "lecture"] },
+      "Operateur": { "type": "object", "properties": { "id": { "type": "string" }, "nom": { "type": "string" }, "email": { "type": "string" }, "role": { "$ref": "#/components/schemas/RoleOperateur" }, "roleLabel": { "type": "string" }, "espaces": { "type": "array", "items": { "type": "string" } }, "zones": { "type": "array", "items": { "type": "string" } }, "actif": { "type": "boolean" }, "permissions": { "type": "array", "items": { "type": "string" } } } },
+      "LoginRequest": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email", "maxLength": 120 }, "password": { "type": "string", "format": "password" } } },
+      "LoginResponse": { "type": "object", "required": ["ok", "token", "expiresAt", "me"], "properties": { "ok": { "type": "boolean" }, "token": { "type": "string" }, "expiresAt": { "type": "integer" }, "me": { "$ref": "#/components/schemas/Operateur" } } },
+      "Decision": { "type": "object", "required": ["action", "target"], "properties": { "action": { "type": "string", "enum": ["valider", "demander", "refuser", "rccm", "article", "alerte"] }, "target": { "type": "string" }, "reason": { "type": "string", "maxLength": 1000, "description": "Obligatoire sauf pour valider et rccm" }, "checks": { "type": "object", "additionalProperties": { "type": "boolean" } }, "articleId": { "type": "integer" }, "ok": { "type": "boolean" }, "role": { "type": "string" } } },
+      "DecisionConformite": { "type": "object", "required": ["action", "target"], "properties": { "action": { "type": "string", "enum": ["aml_examiner", "aml_classer", "aml_declarer", "kyc_valider", "kyc_refuser", "suspendre", "reactiver", "kyc_faux_positif"] }, "target": { "type": "string", "description": "Id d'alerte AML ou sujet KYC « <profil>|<tel> »" }, "reason": { "type": "string", "maxLength": 2000 } } },
+      "CreerOperateur": { "type": "object", "required": ["nom", "email", "role", "password"], "properties": { "nom": { "type": "string", "maxLength": 80 }, "email": { "type": "string", "maxLength": 120 }, "role": { "$ref": "#/components/schemas/RoleOperateur" }, "password": { "type": "string", "minLength": 10 }, "espaces": { "type": "array", "items": { "type": "string" } }, "zones": { "type": "array", "items": { "type": "string" } } } },
+      "ModifierOperateur": { "type": "object", "properties": { "role": { "$ref": "#/components/schemas/RoleOperateur" }, "espaces": { "type": "array", "items": { "type": "string" } }, "zones": { "type": "array", "items": { "type": "string" } }, "actif": { "type": "boolean" }, "password": { "type": "string", "minLength": 10 } } },
+      "AuditEntry": { "type": "object", "properties": { "seq": { "type": "integer" }, "at": { "type": "integer" }, "operateur": { "type": "string" }, "action": { "type": "string" }, "cible": { "type": "string" }, "detail": { "type": "string" }, "hash": { "type": "string" } } },
+      "PollResponse": { "type": "object", "required": ["events", "presence", "cursors"], "properties": { "events": { "type": "array", "items": { "type": "object" } }, "presence": { "type": "object" }, "cursors": { "type": "object", "properties": { "events": { "type": "integer" }, "audit": { "type": "integer" }, "decision": { "type": "integer" }, "aml": { "type": "integer" } } }, "audit": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEntry" } }, "decisions": { "type": "array", "items": { "$ref": "#/components/schemas/DecisionApp" } }, "aml": { "type": "array", "items": { "type": "string" } } } },
+      "State": { "type": "object", "description": "Toutes les listes sont limitées au périmètre de l'opérateur", "properties": { "seq": { "type": "integer" }, "dossiers": { "type": "array", "items": { "type": "object" } }, "commandes": { "type": "array", "items": { "type": "object" } }, "ruptures": { "type": "array", "items": { "type": "object" } }, "dispo": { "type": "array", "items": { "type": "object" } }, "majCatalogue": { "type": "array", "items": { "type": "object" } }, "lots": { "type": "array", "items": { "type": "object" } }, "listes": { "type": "array", "items": { "type": "object" } }, "notifs": { "type": "array", "items": { "type": "object" } }, "chats": {}, "accuses": { "type": "array", "items": { "type": "object" } }, "feed": { "type": "array", "items": { "type": "object" } }, "operateurs": { "type": "array", "items": { "type": "object" } }, "audit": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEntry" } }, "presence": { "type": "object" }, "conformite": { "type": "object" }, "cursors": { "type": "object" } } }
+    }
+  }
+}
