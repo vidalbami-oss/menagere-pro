@@ -205,3 +205,8 @@
   .ins-tick circle, .ins-tick path { stroke-dashoffset: 0; }
   .ins:not(.is-in) .ins-steps, .ins:not(.is-in) .ins-body, .ins:not(.is-in) .ins-hero-txt { opacity: 1; }
 }
+
+/* Connexion avec Google : bouton puis séparateur « ou » */
+.ins-google { display: flex; justify-content: center; min-height: 44px; }
+.ins-or { display: flex; align-items: center; gap: 12px; color: #6b7a72; font-size: 14px; margin: 4px 0 2px; }
+.ins-or::before, .ins-or::after { content: ''; flex: 1; height: 1px; background: var(--bordure, #e3e8e4); }

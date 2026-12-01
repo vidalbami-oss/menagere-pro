@@ -30,7 +30,7 @@ window.MP_CONFIG = {
     tel: '',
   },
   google: {
-    clientId: '',
+    clientId: '574316953024-kqmsei24lqiqpmtnsb2ksksasdv3kju6.apps.googleusercontent.com', // projet Google Cloud « Menagere Pro », client « Ménagère Pro (web) »
   },
   otp: {
     sendUrl: '',
