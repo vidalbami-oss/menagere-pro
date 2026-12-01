@@ -20,9 +20,11 @@ class SanteController extends Controller
         $checks = [
             'base' => $this->check(fn () => DB::select('select 1')),
             'cache' => $this->check(function (): void {
+                // une chaîne non numérique : Redis renvoie les nombres sous forme de texte
                 $key = 'sante:'.Str::random(8);
-                Cache::put($key, 1, 10);
-                if (Cache::pull($key) !== 1) {
+                $value = 'ok-'.Str::random(8);
+                Cache::put($key, $value, 10);
+                if (Cache::pull($key) !== $value) {
                     throw new \RuntimeException('cache');
                 }
             }),
