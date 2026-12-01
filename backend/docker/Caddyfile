@@ -1,0 +1,14 @@
+# FrankenPHP dans le conteneur : HTTP simple sur :8080.
+# Le HTTPS est assuré devant (Caddy de la pile Portainer, puis Cloudflare).
+{
+	auto_https off
+	admin off
+	frankenphp
+}
+
+{$SERVER_NAME::8080} {
+	root * /app/public
+	encode zstd gzip
+	header -Server
+	php_server
+}

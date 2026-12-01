@@ -1,0 +1,154 @@
+# Backend Laravel (backend/) : qualité, tests sur PostgreSQL et Redis, image Docker.
+# L'image est publiée sur ghcr.io seulement depuis main ; les pull requests la construisent sans la publier.
+name: Backend Laravel
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+env:
+  PHP_VERSION: '8.3'
+  PHP_EXTENSIONS: pdo_pgsql, redis, pcntl, posix, intl, zip, bcmath
+
+jobs:
+  qualite:
+    name: Style, analyse statique, dépendances
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+          tools: composer:v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Style (Pint)
+        run: vendor/bin/pint --test
+      - name: Analyse statique (Larastan, niveau 6)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+      - name: Failles connues dans les dépendances
+        run: composer audit --no-dev --locked
+
+  tests:
+    name: Tests Pest (PostgreSQL 16, Redis 7)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: menagere_pro_test
+          POSTGRES_USER: menagere_pro
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U menagere_pro" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: menagere_pro_test
+      DB_USERNAME: menagere_pro
+      DB_PASSWORD: test
+      CACHE_STORE: redis
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+          tools: composer:v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate --no-interaction
+      - name: Migrations sur PostgreSQL
+        run: php artisan migrate --force --no-interaction
+      - name: Tests (Pest)
+        run: vendor/bin/pest --ci
+
+  image:
+    name: Image Docker
+    needs: [qualite, tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Connexion à ghcr.io (main seulement)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/menagere-pro-backend
+          tags: |
+            type=sha,format=long,prefix=
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+      - name: Construction (image locale pour le test de démarrage)
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          load: true
+          tags: menagere-pro-backend:ci
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: L'image démarre (rôle app) et répond sur /up et /api/v1/sante
+        working-directory: .
+        run: |
+          set -e
+          docker run -d --name smoke -p 8080:8080 -e APP_KEY="base64:$(openssl rand -base64 32)" \
+            -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e CACHE_STORE=array -e SESSION_DRIVER=array \
+            menagere-pro-backend:ci
+          ok=0; for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:8080/up >/dev/null; then ok=1; break; fi; sleep 2; done
+          docker logs smoke | tail -30
+          test "$ok" = 1
+          curl -fsS -H 'Accept-Language: fr' http://127.0.0.1:8080/api/v1/sante | tee /dev/stderr | grep -q '"version":"${{ github.sha }}"'
+          test "$(docker exec smoke id -un)" = www-data
+          docker rm -f smoke
+      - name: Publication sur ghcr.io (main seulement)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
