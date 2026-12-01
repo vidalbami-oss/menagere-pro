@@ -22,7 +22,7 @@ Ce qui reste à faire, et que vous seul pouvez faire : les étapes 1 à 5 ci-des
 
 Contrainte : un numéro enregistré sur l'API Cloud ne peut pas rester en même temps sur l'application mobile WhatsApp ou WhatsApp Business. La « coexistence » proposée par Meta passe par l'inscription intégrée d'un fournisseur et comporte des limites. Le numéro dédié choisi évite ce problème : le numéro Business actuel reste sur le téléphone.
 
-1. Prenez une ligne neuve (SIM Orange, MTN ou Moov) qui n'a **aucun compte WhatsApp**. Si elle en a un, supprimez-le d'abord dans l'application : *Paramètres → Compte → Supprimer mon compte*. Cette ligne doit pouvoir recevoir un SMS ou un appel.
+1. Numéro retenu : **+225 05 66 54 43 43**. Il ne doit avoir **aucun compte WhatsApp**. Si elle en a un, supprimez-le d'abord dans l'application : *Paramètres → Compte → Supprimer mon compte*. Cette ligne doit pouvoir recevoir un SMS ou un appel.
 2. Dans **WhatsApp → Configuration de l'API** (ou dans WhatsApp Manager, sous **Numéros de téléphone**), cliquez sur **Ajouter un numéro de téléphone**.
 3. Saisissez le nom d'affichage `Ménagère Pro`, puis le numéro au format `+225 07…`. Validez avec le code reçu par SMS ou par appel.
 4. Si l'état du numéro reste « En attente », enregistrez-le avec un code PIN à 6 chiffres de votre choix (vérification en deux étapes). Remplacez les valeurs entre chevrons :
