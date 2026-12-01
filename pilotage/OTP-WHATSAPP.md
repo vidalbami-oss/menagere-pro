@@ -1,15 +1,53 @@
-# Codes de vérification (OTP) par WhatsApp : mise en service
+# Codes de vérification (OTP) : mise en service
 
 Le service est déjà en place dans l'API du HQ (`backend/otp.js`). L'app web et l'APK l'appellent :
 
 | Route | Corps (JSON, en-tête `X-App-Key`) | Réponses |
 |---|---|---|
-| `POST /api/otp/send` | `{ "phone": "07 12 34 56 78", "lang": "fr" \| "en" }` | 200 code envoyé · 422 numéro invalide · 429 trop tôt (30 s) ou plus de 5 envois par heure · 502 refus de Meta · 503 WhatsApp non configuré |
+| `POST /api/otp/send` | `{ "phone": "07 12 34 56 78", "lang": "fr" \| "en" }` | 200 code envoyé (`canal` : `sms` ou `whatsapp`) · 422 numéro invalide · 429 trop tôt (30 s) ou plus de 5 envois par heure · 502 refus du fournisseur · 503 fournisseur non configuré |
 | `POST /api/otp/verify` | `{ "phone": "…", "code": "123456" }` | 200 code bon (usage unique) · 401 code faux (`restants`) · 410 expiré, épuisé ou déjà utilisé · 422 format |
 
-Règles : 6 chiffres tirés par `crypto.randomInt`, valables 5 minutes, 5 essais. Le code et le numéro sont stockés hachés (HMAC-SHA256), dans la table `otp_codes`. Tests : `node tools/otp-test.js` (API Meta simulée) et `node tools/e2e.js`.
+Règles : 6 chiffres tirés par `crypto.randomInt`, valables 5 minutes, 5 essais. Le code et le numéro sont stockés hachés (HMAC-SHA256), dans la table `otp_codes`. Tests : `node tools/otp-test.js` (Orange, Twilio et Meta simulés) et `node tools/e2e.js`.
 
-Ce qui reste à faire, et que vous seul pouvez faire : les étapes 1 à 5 ci-dessous. Elles demandent votre compte Meta, l'acceptation des conditions de Meta et un moyen de paiement.
+Fournisseur, au choix avec `OTP_PROVIDER` (aucun repli de l'un sur l'autre) :
+
+| `OTP_PROVIDER` | Canal | Ce qu'il faut |
+|---|---|---|
+| `orange` (**retenu**) | SMS | un compte Orange Developer, une application abonnée à l'API SMS pour la Côte d'Ivoire et un forfait de SMS (section A) |
+| `twilio` | WhatsApp | un compte Twilio, un expéditeur WhatsApp et des modèles Content d'authentification (section B) |
+| `meta` | WhatsApp | un compte Meta for Developers vérifié (sections 1 à 5) |
+
+## A. Orange : SMS (OTP_PROVIDER=orange)
+
+1. Créez un compte sur https://developer.orange.com (e-mail et mot de passe : c'est à vous de le faire), puis confirmez l'e-mail.
+2. Allez dans **MyApps**, puis **Create a new app**, et nommez-la `Ménagère Pro OTP`. Ajoutez l'API **SMS Côte d'Ivoire** (« SMS CI »).
+3. Achetez un forfait de SMS pour **CIV**. Le forfait de départ est d'environ 20 SMS pour 320 FCFA et dure 7 jours ; les forfaits suivants coûtent par exemple 100 SMS pour 1 600 FCFA. Vous pouvez payer avec le crédit d'une SIM Orange ou avec Orange Money. Un forfait expiré ou épuisé fait échouer les envois, qui reçoivent alors une erreur 502 avec le code Orange dans les journaux.
+4. Facultatif mais recommandé : demandez un **nom d'expéditeur** `MenagerePro` (11 caractères au maximum) avec le formulaire https://developer.orange.com/sms-api-queries/ . Il faut un justificatif. Sans ce nom, le SMS porte le nom généré par Orange (« SMS 123456 »). Depuis 2026, ce nom par défaut est refusé dans certains pays : demandez à l'équipe Orange s'il est encore accepté en Côte d'Ivoire avant d'acheter le forfait.
+5. Dans l'application (**MyApps**), relevez le **Client ID** et le **Client Secret**.
+6. Sur Vercel, dans le projet `menagere-pro-hq`, ajoutez les variables suivantes, puis redéployez :
+
+| Variable | Valeur |
+|---|---|
+| `OTP_PROVIDER` | `orange` |
+| `ORANGE_CLIENT_ID` | le Client ID |
+| `ORANGE_CLIENT_SECRET` | le Client Secret (secret : marquez-le « Sensitive ») |
+| `ORANGE_SMS_SENDER` | `2250000` (expéditeur Orange de la Côte d'Ivoire) |
+| `ORANGE_SMS_SENDER_NAME` | `MenagerePro` une fois approuvé, sinon vide |
+
+7. Activez l'envoi dans l'app (section 6 ci-dessous), avec `canal: 'SMS'`.
+
+Pour vérifier le solde du forfait : `GET https://api.orange.com/sms/admin/v1/contracts?country=CIV`, avec le même jeton.
+
+## B. Twilio : WhatsApp (OTP_PROVIDER=twilio)
+
+1. Créez un compte sur https://www.twilio.com et relevez l'**Account SID** et l'**Auth Token** dans la console.
+2. Allez dans *Messaging*, puis *Senders*, puis *WhatsApp senders*, et enregistrez le numéro dédié +225 05 66 54 43 43. Twilio vous fait vous connecter à Facebook et choisir votre portefeuille Meta Business. Cette étape ne demande pas de compte Meta for Developers.
+3. Ouvrez *Content Template Builder* et créez deux modèles de type **Authentication** (bouton « Copier le code », expiration de 5 minutes) : un en français, un en anglais. Relevez leurs SID, qui commencent par `HX…`.
+4. Ajoutez ces variables : `OTP_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (secret), `TWILIO_WHATSAPP_FROM=+2250566544343`, `TWILIO_OTP_CONTENT_SID_FR`, `TWILIO_OTP_CONTENT_SID_EN`.
+
+## Meta : WhatsApp Cloud API (OTP_PROVIDER=meta)
+
+Ce qui reste à faire, et que vous seul pouvez faire : les étapes 1 à 5 ci-dessous. Elles demandent votre compte Meta, l'acceptation des conditions de Meta et un moyen de paiement. Notez que la vérification du compte développeur a échoué le 1er décembre 2026 : aucun SMS de Meta n'est arrivé sur les numéros +225.
 
 ## 1. Application Meta de type « Business » avec WhatsApp
 
@@ -58,6 +96,7 @@ Dans Vercel, projet `menagere-pro-hq`, sous *Settings → Environment Variables*
 
 | Variable | Valeur |
 |---|---|
+| `OTP_PROVIDER` | `meta` |
 | `WHATSAPP_ACCESS_TOKEN` | jeton permanent de l'étape 3 (secret : marquez-le « Sensitive » dans Vercel) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID du numéro dédié |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | WhatsApp Business Account ID |
@@ -73,13 +112,16 @@ Invoke-RestMethod -Method Post -Uri "https://menagere-pro-hq.vercel.app/api/otp/
 
 Le code doit arriver sur WhatsApp. En cas d'erreur 502, le code d'erreur de Meta figure dans les journaux Vercel (`[otp] WhatsApp a refusé l'envoi …`). Le code 132001 signale un modèle ou une langue introuvable. Le code 131030 signale un destinataire non autorisé : sur le numéro de test, seuls 5 destinataires vérifiés peuvent recevoir des messages.
 
-## 6. Activer l'envoi dans l'app et l'APK
+## 6. Activer l'envoi dans l'app et l'APK (quel que soit le fournisseur)
 
-Dans `menagere-pro/js/config.js`, section `otp` :
+Testez d'abord l'envoi sur votre propre numéro, avec la commande de la section 5. Le code doit arriver par SMS avec Orange, par WhatsApp avec Twilio ou Meta. En cas d'erreur 502, le code d'erreur du fournisseur figure dans les journaux Vercel (`[otp] …`).
+
+Ensuite, dans `menagere-pro/js/config.js`, section `otp` :
 
 ```js
 sendUrl: 'https://menagere-pro-hq.vercel.app/api/otp/send',
 verifyUrl: 'https://menagere-pro-hq.vercel.app/api/otp/verify',
+canal: 'SMS', // 'WhatsApp' avec Twilio ou Meta
 ```
 
 Publiez ensuite le site, puis reconstruisez l'APK pour qu'il embarque cette configuration. Tant que ces URL sont vides, l'inscription garde le code de démonstration affiché à l'écran.

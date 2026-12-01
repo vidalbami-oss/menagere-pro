@@ -18,13 +18,16 @@ window.MP_CONFIG = {
   ocr: {
     endpoint: '',
   },
-  /* Codes de vérification (inscription) envoyés par WhatsApp via le HQ (pilotage/backend/otp.js, pilotage/OTP-WHATSAPP.md).
-     URLs vides = code de démonstration affiché à l'écran. Une fois WhatsApp configuré sur le HQ (variables WHATSAPP_…) :
+  /* Codes de vérification (inscription) envoyés par le HQ (pilotage/backend/otp.js, pilotage/OTP-WHATSAPP.md) :
+     SMS Orange (OTP_PROVIDER=orange) ou WhatsApp (twilio, meta). URLs vides = code de démonstration affiché à l'écran.
+     Une fois le fournisseur configuré sur le HQ :
        sendUrl: 'https://menagere-pro-hq.vercel.app/api/otp/send', verifyUrl: 'https://menagere-pro-hq.vercel.app/api/otp/verify'
-     sendUrl : POST { phone, lang }   verifyUrl : POST { phone, code } → 200 si le code est bon (en-tête X-App-Key = pilotage.appKey). */
+     sendUrl : POST { phone, lang }   verifyUrl : POST { phone, code } → 200 si le code est bon (en-tête X-App-Key = pilotage.appKey).
+     canal : mot affiché à l'utilisateur (« SMS » avec Orange, « WhatsApp » avec Twilio ou Meta). */
   otp: {
     sendUrl: '',
     verifyUrl: '',
+    canal: 'SMS',
   },
   /* Centre de pilotage interne (dossier ../pilotage) : interface et API publiées sur Vercel.
      En développement local (localhost avec un port, hors APK), js/sync.js utilise http://localhost:5180 et « dev-app-key ».

@@ -311,8 +311,8 @@
 
   /* ---------- OTP ---------- */
   const otpCfg = () => (window.MP_CONFIG && window.MP_CONFIG.otp) || {};
-  // service réel : code envoyé par WhatsApp (HQ, /api/otp/…) ; sans URL : démonstration
-  function otpCanal() { return otpCfg().sendUrl ? 'WhatsApp' : 'SMS'; }
+  // canal annoncé à l'utilisateur : MP_CONFIG.otp.canal (« SMS » avec Orange, « WhatsApp » avec Twilio ou Meta)
+  function otpCanal() { return otpCfg().canal || 'SMS'; }
   // en-têtes du HQ : clé du canal application, la même que js/sync.js (« dev-app-key » en local, sinon pilotage.appKey)
   const otpHeaders = () => ({ 'Content-Type': 'application/json', 'X-App-Key': (MP.sync && MP.sync.key) || (window.MP_CONFIG && window.MP_CONFIG.pilotage && window.MP_CONFIG.pilotage.appKey) || '' });
   const otpPhone = () => '+225' + String(S.data.tel).replace(/\D/g, '');

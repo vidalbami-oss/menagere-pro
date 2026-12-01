@@ -79,13 +79,30 @@ module.exports = {
   SECURITY_ALERT_WEBHOOK_URL: env('SECURITY_ALERT_WEBHOOK_URL', ''),       // Slack, Discord ou webhook personnalisé
   SECURITY_ALERT_WEBHOOK_SECRET: env('SECURITY_ALERT_WEBHOOK_SECRET', ''), // facultatif : signe l'alerte (X-MP-Signature)
   SECURITY_ALERT_MIN: env('SECURITY_ALERT_MIN', 'avertissement'),         // gravité minimale envoyée au webhook
-  // codes de vérification (OTP) par WhatsApp Cloud API : voir backend/otp.js et OTP-WHATSAPP.md
+  // codes de vérification (OTP) : voir backend/otp.js et OTP-WHATSAPP.md
+  // fournisseur d'envoi, obligatoire : orange (SMS, API Orange), twilio (WhatsApp par Twilio) ou meta (WhatsApp Cloud API)
+  OTP_PROVIDER: env('OTP_PROVIDER', ''),
+  // fournisseur Orange (OTP_PROVIDER=orange) : API SMS Orange (developer.orange.com), application « MyApps »
+  ORANGE: {
+    CLIENT_ID: env('ORANGE_CLIENT_ID', ''),
+    CLIENT_SECRET: env('ORANGE_CLIENT_SECRET', ''),          // secret
+    SENDER: env('ORANGE_SMS_SENDER', '2250000'),             // expéditeur du pays (Côte d'Ivoire : tel:+2250000)
+    SENDER_NAME: env('ORANGE_SMS_SENDER_NAME', ''),          // nom affiché approuvé par Orange (11 caractères), vide = nom par défaut
+  },
+  // fournisseur Meta (OTP_PROVIDER=meta)
   WHATSAPP: {
     ACCESS_TOKEN: env('WHATSAPP_ACCESS_TOKEN', ''),              // jeton permanent d'un utilisateur système (Meta Business)
     PHONE_NUMBER_ID: env('WHATSAPP_PHONE_NUMBER_ID', ''),        // identifiant du numéro expéditeur (pas le numéro lui-même)
     BUSINESS_ACCOUNT_ID: env('WHATSAPP_BUSINESS_ACCOUNT_ID', ''), // compte WhatsApp Business (WABA) : référence, modèles
     OTP_TEMPLATE_NAME: env('WHATSAPP_OTP_TEMPLATE_NAME', ''),    // modèle de catégorie « Authentication » (fr et en)
     API_VERSION: env('WHATSAPP_API_VERSION', 'v21.0'),
+  },
+  // fournisseur Twilio (OTP_PROVIDER=twilio) : compte, expéditeur WhatsApp et modèles Content (un par langue)
+  TWILIO: {
+    ACCOUNT_SID: env('TWILIO_ACCOUNT_SID', ''),             // AC… (console Twilio)
+    AUTH_TOKEN: env('TWILIO_AUTH_TOKEN', ''),               // secret
+    WHATSAPP_FROM: env('TWILIO_WHATSAPP_FROM', ''),         // numéro expéditeur WhatsApp enregistré, ex. +2250566544343
+    CONTENT_SID: { fr: env('TWILIO_OTP_CONTENT_SID_FR', ''), en: env('TWILIO_OTP_CONTENT_SID_EN', '') }, // HX… (whatsapp/authentication)
   },
   OTP_TTL_MIN: +env('OTP_TTL_MIN', 5),                     // validité d'un code (minutes)
   OTP_MAX_TRIES: +env('OTP_MAX_TRIES', 5),                 // essais par code

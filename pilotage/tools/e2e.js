@@ -37,7 +37,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function startLocal() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hq-e2e-'));
-  const env = Object.assign({}, process.env, { NODE_ENV: 'test', PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: dir, DB_MEMORY: '1', APP_KEY: KEY, ADMIN_EMAIL: EMAIL, ADMIN_PASSWORD: PASS, DEMO_OPERATORS: '0', TRUST_PROXY: '1', DATABASE_URL: process.env.E2E_DATABASE_URL || '', POSTGRES_URL: '', DB_SCHEMA: process.env.E2E_DB_SCHEMA || '', BLOB_READ_WRITE_TOKEN: '', LOGIN_MAX_FAILS: '5', BAN_STRIKES: '3', WHATSAPP_ACCESS_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '' });
+  const env = Object.assign({}, process.env, { NODE_ENV: 'test', PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: dir, DB_MEMORY: '1', APP_KEY: KEY, ADMIN_EMAIL: EMAIL, ADMIN_PASSWORD: PASS, DEMO_OPERATORS: '0', TRUST_PROXY: '1', DATABASE_URL: process.env.E2E_DATABASE_URL || '', POSTGRES_URL: '', DB_SCHEMA: process.env.E2E_DB_SCHEMA || '', BLOB_READ_WRITE_TOKEN: '', LOGIN_MAX_FAILS: '5', BAN_STRIKES: '3', OTP_PROVIDER: 'meta', WHATSAPP_ACCESS_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '' });
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 100; i++) { await wait(300); try { const r = await fetch(BASE + '/api/health'); if (r.ok) return { child, dir, log: () => log }; } catch (_) {} }

@@ -1,10 +1,17 @@
-/* Codes de vérification (OTP) envoyés par WhatsApp Cloud API (Meta) : inscription et connexion de l'application.
+/* Codes de vérification (OTP) : inscription et connexion de l'application.
+   Fournisseur au choix (OTP_PROVIDER) : « orange » (SMS, API SMS Orange), « twilio » (WhatsApp par Twilio)
+   ou « meta » (WhatsApp Cloud API).
    - code à 6 chiffres tiré par crypto.randomInt, valable OTP_TTL_MIN minutes, OTP_MAX_TRIES essais, à usage unique ;
    - stocké haché (HMAC-SHA256 avec SERVER_SECRET), le numéro aussi : la base ne garde ni code ni numéro en clair ;
    - un nouvel envoi au même numéro au plus toutes les 30 s, OTP_SENDS_PER_HOUR envois par numéro et par heure ;
-   - envoi : POST https://graph.facebook.com/{version}/{PHONE_NUMBER_ID}/messages, modèle de catégorie « Authentication »
-     (corps {{1}} = code, bouton « Copier le code » = code), en français (fr) ou en anglais (en).
-   Aucun repli : sans configuration WhatsApp, l'envoi répond 503 ; si Meta refuse, 502 et le code est effacé. */
+   - orange : jeton OAuth (POST https://api.orange.com/oauth/v3/token, client_credentials, gardé jusqu'à expiration),
+     puis POST https://api.orange.com/smsmessaging/v1/outbound/tel%3A%2B2250000/requests (SMS texte, fr ou en) ;
+   - meta : POST https://graph.facebook.com/{version}/{PHONE_NUMBER_ID}/messages, modèle de catégorie « Authentication »
+     (corps {{1}} = code, bouton « Copier le code » = code), en français (fr) ou en anglais (en) ;
+   - twilio : POST https://api.twilio.com/2010-04-01/Accounts/{SID}/Messages.json, From/To « whatsapp:+225… »,
+     modèle Content « whatsapp/authentication » (ContentSid HX…, un par langue), ContentVariables {"1": code}.
+   Aucun repli d'un fournisseur sur l'autre : sans configuration, l'envoi répond 503 ; si le fournisseur refuse, 502
+   et le code est effacé. */
 const crypto = require('crypto');
 const cfg = require('./config');
 const { get, run } = require('./db');
@@ -14,9 +21,18 @@ const RESEND_MS = 30e3;
 const LANGS = { fr: 'fr', en: 'en' };
 
 const W = () => cfg.WHATSAPP;
-const configured = () => !!(W().ACCESS_TOKEN && W().PHONE_NUMBER_ID && W().OTP_TEMPLATE_NAME);
-/** Variables WhatsApp manquantes (pour le message d'erreur et les journaux). */
-const missing = () => [['WHATSAPP_ACCESS_TOKEN', W().ACCESS_TOKEN], ['WHATSAPP_PHONE_NUMBER_ID', W().PHONE_NUMBER_ID], ['WHATSAPP_OTP_TEMPLATE_NAME', W().OTP_TEMPLATE_NAME]].filter(([, v]) => !v).map(([k]) => k);
+const T = () => cfg.TWILIO;
+const O = () => cfg.ORANGE;
+/** Variables manquantes pour le fournisseur choisi (pour le message d'erreur et les journaux). */
+function missing() {
+  const p = cfg.OTP_PROVIDER;
+  const need = p === 'orange' ? [['ORANGE_CLIENT_ID', O().CLIENT_ID], ['ORANGE_CLIENT_SECRET', O().CLIENT_SECRET], ['ORANGE_SMS_SENDER', O().SENDER]]
+    : p === 'meta' ? [['WHATSAPP_ACCESS_TOKEN', W().ACCESS_TOKEN], ['WHATSAPP_PHONE_NUMBER_ID', W().PHONE_NUMBER_ID], ['WHATSAPP_OTP_TEMPLATE_NAME', W().OTP_TEMPLATE_NAME]]
+    : p === 'twilio' ? [['TWILIO_ACCOUNT_SID', T().ACCOUNT_SID], ['TWILIO_AUTH_TOKEN', T().AUTH_TOKEN], ['TWILIO_WHATSAPP_FROM', T().WHATSAPP_FROM], ['TWILIO_OTP_CONTENT_SID_FR', T().CONTENT_SID.fr], ['TWILIO_OTP_CONTENT_SID_EN', T().CONTENT_SID.en]]
+    : [['OTP_PROVIDER (orange, twilio ou meta, reçu « ' + p + ' »)', '']];
+  return need.filter(([, v]) => !v).map(([k]) => k);
+}
+const configured = () => missing().length === 0;
 
 /** Numéro ivoirien → « 225XXXXXXXXXX » (format attendu par Meta, sans « + »), ou null s'il est invalide.
     Accepte 07 12 34 56 78, +225 07…, 00225 07…, 2250712345678. Préfixes mobiles et fixes : 01, 05, 07, 21, 25, 27. */
@@ -50,8 +66,8 @@ function payload(to, code, language) {
   };
 }
 
-/** Envoi par l'API Cloud. Renvoie l'identifiant du message ; lève une erreur lisible si Meta refuse. */
-async function sendWhatsApp(to, code, language) {
+/** Envoi par l'API Cloud de Meta. Renvoie l'identifiant du message ; lève une erreur lisible si Meta refuse. */
+async function sendMeta(to, code, language) {
   const url = `https://graph.facebook.com/${W().API_VERSION}/${encodeURIComponent(W().PHONE_NUMBER_ID)}/messages`;
   let r;
   try {
@@ -67,12 +83,75 @@ async function sendWhatsApp(to, code, language) {
   return id;
 }
 
+/** Corps de la requête Twilio (formulaire) : modèle Content d'authentification, le code en variable {{1}}. */
+function twilioForm(to, code, language) {
+  return new URLSearchParams({ To: 'whatsapp:+' + to, From: 'whatsapp:' + T().WHATSAPP_FROM, ContentSid: T().CONTENT_SID[language], ContentVariables: JSON.stringify({ 1: code }) });
+}
+
+/** Envoi par l'API Messages de Twilio. Renvoie le SID du message ; lève une erreur lisible si Twilio refuse. */
+async function sendTwilio(to, code, language) {
+  const url = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(T().ACCOUNT_SID)}/Messages.json`;
+  const auth = 'Basic ' + Buffer.from(T().ACCOUNT_SID + ':' + T().AUTH_TOKEN).toString('base64');
+  let r;
+  try {
+    r = await fetch(url, { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' }, body: twilioForm(to, code, language).toString(), signal: AbortSignal.timeout(10000) });
+  } catch (e) { throw new Error('Twilio injoignable : ' + e.message); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(`Twilio a refusé l'envoi (HTTP ${r.status}${j && j.code ? `, code ${j.code} : ${j.message}` : ''})`);
+  if (!j || !j.sid) throw new Error('Twilio : réponse sans identifiant de message');
+  return j.sid;
+}
+
+/* ---------- Orange : SMS ---------- */
+const SMS_TEXT = {
+  fr: (code) => `Ménagère Pro : ton code est ${code}. Il expire dans ${cfg.OTP_TTL_MIN} minutes. Ne le donne à personne.`,
+  en: (code) => `Ménagère Pro: your code is ${code}. It expires in ${cfg.OTP_TTL_MIN} minutes. Do not share it.`,
+};
+let orangeToken = null; // { value, until } : jeton OAuth de l'instance, valable 1 h
+async function orangeAuth(force) {
+  if (!force && orangeToken && orangeToken.until > Date.now()) return orangeToken.value;
+  let r;
+  try {
+    r = await fetch('https://api.orange.com/oauth/v3/token', { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(O().CLIENT_ID + ':' + O().CLIENT_SECRET).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: 'grant_type=client_credentials', signal: AbortSignal.timeout(10000) });
+  } catch (e) { throw new Error('Orange (jeton) injoignable : ' + e.message); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || !j.access_token) throw new Error(`Orange a refusé le jeton (HTTP ${r.status}${j && j.code ? `, code ${j.code} : ${j.message}${j.description ? ' – ' + j.description : ''}` : ''})`);
+  orangeToken = { value: j.access_token, until: Date.now() + (Math.max(120, +j.expires_in || 3600) - 60) * 1000 };
+  return orangeToken.value;
+}
+function orangeBody(to, code, language) {
+  const req = { address: 'tel:+' + to, senderAddress: 'tel:+' + O().SENDER, outboundSMSTextMessage: { message: SMS_TEXT[language](code) } };
+  if (O().SENDER_NAME) req.senderName = O().SENDER_NAME;
+  return { outboundSMSMessageRequest: req };
+}
+/** Envoi d'un SMS par l'API Orange. Jeton refusé (401, expiré) : un nouveau jeton, une seule fois. */
+async function sendOrange(to, code, language, retried) {
+  const token = await orangeAuth(false);
+  const url = `https://api.orange.com/smsmessaging/v1/outbound/${encodeURIComponent('tel:+' + O().SENDER)}/requests`;
+  let r;
+  try {
+    r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(orangeBody(to, code, language)), signal: AbortSignal.timeout(10000) });
+  } catch (e) { throw new Error('Orange injoignable : ' + e.message); }
+  const j = await r.json().catch(() => null);
+  if (r.status === 401 && !retried) { orangeToken = null; return sendOrange(to, code, language, true); }
+  if (!r.ok) {
+    const ex = j && j.requestError && (j.requestError.serviceException || j.requestError.policyException);
+    const detail = j && j.code ? `, code ${j.code} : ${j.message}${j.description ? ' – ' + j.description : ''}` : ex ? `, ${ex.messageId} : ${ex.text}${ex.variables ? ' (' + [].concat(ex.variables).join(', ') + ')' : ''}` : '';
+    throw new Error(`Orange a refusé l'envoi du SMS (HTTP ${r.status}${detail})`);
+  }
+  return (r.headers.get('location') || (j && j.outboundSMSMessageRequest && j.outboundSMSMessageRequest.resourceURL) || 'orange').split('/').pop();
+}
+
+const SENDERS = { orange: sendOrange, twilio: sendTwilio, meta: sendMeta };
+const CANAL = { orange: 'sms', twilio: 'whatsapp', meta: 'whatsapp' };
+const sendWhatsApp = (to, code, language) => SENDERS[cfg.OTP_PROVIDER](to, code, language);
+
 /** Envoie un nouveau code. Renvoie { code: statut HTTP, body }. */
 async function send(phone, language) {
   const tel = normalize(phone);
   if (!tel) return { code: 422, body: { ok: false, error: 'numéro de téléphone invalide' } };
   if (!configured()) {
-    console.error('[otp] envoi WhatsApp non configuré, variables manquantes : ' + missing().join(', '));
+    console.error('[otp] envoi des codes non configuré, variables manquantes : ' + missing().join(', '));
     return { code: 503, body: { ok: false, error: 'envoi des codes indisponible (service non configuré)' } };
   }
   const key = keyOf(tel), now = Date.now();
@@ -89,9 +168,9 @@ async function send(phone, language) {
   } catch (e) {
     await run('DELETE FROM otp_codes WHERE cle = ? AND code_hash = ?', key, hashOf(key, code));
     console.error('[otp] ' + e.message);
-    return { code: 502, body: { ok: false, error: 'envoi du code par WhatsApp impossible, réessaie' } };
+    return { code: 502, body: { ok: false, error: 'envoi du code impossible, réessaie' } };
   }
-  return { code: 200, body: { ok: true, canal: 'whatsapp', expiresIn: cfg.OTP_TTL_MIN * 60 } };
+  return { code: 200, body: { ok: true, canal: CANAL[cfg.OTP_PROVIDER], expiresIn: cfg.OTP_TTL_MIN * 60 } };
 }
 
 /** Vérifie un code saisi. 200 si bon (le code est alors consommé), 401 si faux (essais restants), 410 si expiré ou épuisé. */
@@ -118,4 +197,4 @@ async function verify(phone, code) {
 /** Maintenance : codes expirés. */
 const purge = (now = Date.now()) => run('DELETE FROM otp_codes WHERE expire_at < ?', now);
 
-module.exports = { send, verify, purge, normalize, configured, payload, generate, lang };
+module.exports = { send, verify, purge, normalize, configured, payload, twilioForm, orangeBody, generate, lang };
