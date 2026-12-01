@@ -151,7 +151,8 @@ async function startLocal() {
     let last429 = 0;
     for (let i = 0; i < 6; i++) { const r = await req('POST', '/api/auth/login', { body: { email: 'inconnu@exemple.ci', password: 'x' + i } }); if (r.status === 429) last429++; }
     check(last429 >= 1, '6 échecs de connexion : verrouillage (429)', last429);
-    await req('GET', '/.env'); await req('GET', '/wp-admin/');
+    // sous /api/ : sur Vercel, les autres chemins sont servis par le CDN (404) sans passer par le bouclier
+    await req('GET', '/api/.env'); await req('GET', '/api/wp-login.php');
     const banned = await req('GET', '/api/health');
     check(banned.status === 403, 'scans après verrouillage : IP bannie (403 partout)', banned.status);
     if (!REMOTE) {
