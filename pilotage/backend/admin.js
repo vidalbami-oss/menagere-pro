@@ -7,10 +7,10 @@
        a été affiché dans la console, sauf s'il a été désigné lui-même avec cette commande ;
      - inscrit l'opération au journal d'audit.
    Le serveur peut rester démarré pendant l'opération.
-   Base de production (Neon), depuis le dossier pilotage :
-     vercel env pull .env.production.local --environment=production   (jamais commité : .gitignore)
-     node --env-file=.env.production.local backend/admin.js super <email> "Nom"
-   Le fichier contient des secrets : le supprimer ensuite. */
+   Base de production (Neon), depuis le dossier pilotage : chaîne de connexion copiée depuis la console Neon
+   (les variables de Neon sur Vercel sont « sensibles », vercel env pull ne les récupère pas) :
+     DATABASE_URL="postgresql://…" node backend/admin.js super <email> "Nom"
+   Pour le premier compte, ADMIN_PASSWORD suffit (voir LISEZMOI.md, « En ligne »). */
 const crypto = require('crypto');
 const readline = require('readline');
 const { get, run, all, end } = require('./db');

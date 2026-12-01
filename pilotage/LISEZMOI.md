@@ -199,12 +199,14 @@ Côté application, `menagere-pro/js/config.js` contient :
 - **Base** : Neon (Marketplace Vercel), variable `DATABASE_URL`. Le schéma est appliqué par le serveur au premier appel (puis à chaque nouvelle version de `SCHEMA_VERSION`).
 - **Pièces** : magasin Vercel Blob **privé**, variable `BLOB_READ_WRITE_TOKEN`.
 - **Maintenance** : au fil des requêtes (webhooks en attente chaque minute, purges toutes les 10 min, pièces orphelines chaque heure), plus une tâche planifiée quotidienne (`crons` dans `vercel.json`, `CRON_SECRET`).
-- **Premier opérateur** : aucun mot de passe n'est généré ni écrit dans les journaux en production. Depuis le dossier `pilotage` :
+- **Premier opérateur** : aucun mot de passe n'est généré ni écrit dans les journaux en production. Le serveur crée le superviseur sur une base vide à partir de deux variables du projet (le mot de passe se saisit masqué, 12 caractères minimum), puis on retire le mot de passe :
   ```
-  vercel env pull .env.production.local --environment=production
-  node --env-file=.env.production.local backend/admin.js super <email> "Nom affiché"
+  vercel env add ADMIN_EMAIL --environment production
+  vercel env add ADMIN_PASSWORD --environment production --sensitive
+  vercel redeploy https://menagere-pro-hq.vercel.app --target production
   ```
-  Le mot de passe se saisit masqué (12 caractères minimum). Supprimer ensuite `.env.production.local` (secrets ; jamais commité). Autre possibilité : `ADMIN_PASSWORD` (12 caractères minimum) dans les variables du projet, lu une seule fois sur une base vide.
+  Se connecter une première fois, puis `vercel env rm ADMIN_PASSWORD --environment production`. La variable n'est lue que si la base ne contient aucun opérateur.
+  Les variables de Neon étant « sensibles », `vercel env pull` ne les récupère pas : `backend/admin.js` ne s'utilise sur la production qu'avec la chaîne de connexion copiée depuis la console Neon (`DATABASE_URL=… node backend/admin.js super <email>`).
 - **Sans base ou sans configuration**, l'interface affiche « Serveur indisponible » : aucune donnée fictive n'est jamais montrée en ligne (simulation et mode démo réservés au local).
 - **Docker** : le `Dockerfile` reste valable pour un autre hébergeur (PGlite sur disque si `DATABASE_URL` est vide).
 
