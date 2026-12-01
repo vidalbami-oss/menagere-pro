@@ -11,7 +11,7 @@ const path = require('path');
 const { AsyncLocalStorage } = require('async_hooks');
 const cfg = require('./config');
 
-const SCHEMA_VERSION = '2026-11-30.1';
+const SCHEMA_VERSION = '2026-12-01.1';
 const URL = cfg.DATABASE_URL;
 const SCHEMA = cfg.DB_SCHEMA;
 if (SCHEMA && !/^[a-z_][a-z0-9_]{0,40}$/.test(SCHEMA)) throw new Error('DB_SCHEMA invalide (lettres minuscules, chiffres, _)');

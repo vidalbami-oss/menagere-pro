@@ -1,0 +1,85 @@
+# Codes de vérification (OTP) par WhatsApp : mise en service
+
+Le service est déjà en place dans l'API du HQ (`backend/otp.js`). L'app web et l'APK l'appellent :
+
+| Route | Corps (JSON, en-tête `X-App-Key`) | Réponses |
+|---|---|---|
+| `POST /api/otp/send` | `{ "phone": "07 12 34 56 78", "lang": "fr" \| "en" }` | 200 code envoyé · 422 numéro invalide · 429 trop tôt (30 s) ou plus de 5 envois par heure · 502 refus de Meta · 503 WhatsApp non configuré |
+| `POST /api/otp/verify` | `{ "phone": "…", "code": "123456" }` | 200 code bon (usage unique) · 401 code faux (`restants`) · 410 expiré, épuisé ou déjà utilisé · 422 format |
+
+Règles : 6 chiffres tirés par `crypto.randomInt`, valables 5 minutes, 5 essais. Le code et le numéro sont stockés hachés (HMAC-SHA256), dans la table `otp_codes`. Tests : `node tools/otp-test.js` (API Meta simulée) et `node tools/e2e.js`.
+
+Ce qui reste à faire, et que vous seul pouvez faire : les étapes 1 à 5 ci-dessous. Elles demandent votre compte Meta, l'acceptation des conditions de Meta et un moyen de paiement.
+
+## 1. Application Meta de type « Business » avec WhatsApp
+
+1. Ouvrez https://developers.facebook.com/ et connectez-vous avec le compte Facebook qui administre le portefeuille Meta Business de Ménagère Pro. Si ce n'est pas encore fait, acceptez les conditions développeur.
+2. Ouvrez **Mes applications**, puis **Créer une application**.
+3. Choisissez le cas d'usage **Autre**, puis le type **Business**. Donnez-lui le nom `Ménagère Pro OTP` et rattachez-la au portefeuille d'entreprise Ménagère Pro.
+4. Dans le tableau de bord de l'application, ajoutez le produit **WhatsApp** (bouton **Configurer**). Meta crée alors un compte WhatsApp Business (WABA) et un numéro de test.
+
+## 2. Numéro dédié
+
+Contrainte : un numéro enregistré sur l'API Cloud ne peut pas rester en même temps sur l'application mobile WhatsApp ou WhatsApp Business. La « coexistence » proposée par Meta passe par l'inscription intégrée d'un fournisseur et comporte des limites. Le numéro dédié choisi évite ce problème : le numéro Business actuel reste sur le téléphone.
+
+1. Prenez une ligne neuve (SIM Orange, MTN ou Moov) qui n'a **aucun compte WhatsApp**. Si elle en a un, supprimez-le d'abord dans l'application : *Paramètres → Compte → Supprimer mon compte*. Cette ligne doit pouvoir recevoir un SMS ou un appel.
+2. Dans **WhatsApp → Configuration de l'API** (ou dans WhatsApp Manager, sous **Numéros de téléphone**), cliquez sur **Ajouter un numéro de téléphone**.
+3. Saisissez le nom d'affichage `Ménagère Pro`, puis le numéro au format `+225 07…`. Validez avec le code reçu par SMS ou par appel.
+4. Si l'état du numéro reste « En attente », enregistrez-le avec un code PIN à 6 chiffres de votre choix (vérification en deux étapes). Remplacez les valeurs entre chevrons :
+   ```powershell
+   Invoke-RestMethod -Method Post -Uri "https://graph.facebook.com/v21.0/<PHONE_NUMBER_ID>/register" -Headers @{ Authorization = "Bearer <JETON>" } -ContentType "application/json" -Body '{"messaging_product":"whatsapp","pin":"<PIN_6_CHIFFRES>"}'
+   ```
+5. Ajoutez un **moyen de paiement** au compte WhatsApp, dans WhatsApp Manager sous *Paramètres → Paiements*. Les messages d'authentification sont facturés à l'unité.
+6. Recommandé : lancez la **vérification de l'entreprise** dans Meta Business Suite, sous *Centre de sécurité*. Sans elle, le nombre de destinataires par jour est limité.
+
+## 3. Identifiants : jeton permanent, Phone Number ID, WABA ID
+
+1. Allez sur https://business.facebook.com/settings, puis **Utilisateurs → Utilisateurs système → Ajouter**. Nom : `menagere-pro-otp`, rôle : **Administrateur**.
+2. **Attribuer des éléments** : donnez le **contrôle total** sur l'application `Ménagère Pro OTP` et sur le compte WhatsApp (WABA).
+3. Cliquez sur **Générer un nouveau jeton**. Choisissez l'application, l'expiration **Jamais** et les autorisations `whatsapp_business_messaging` et `whatsapp_business_management`. Copiez le jeton : il ne sera plus affiché.
+4. Ouvrez **WhatsApp → Configuration de l'API** dans l'application. Le numéro dédié y apparaît dans la liste « De ». Relevez :
+   - le **Phone Number ID** (identifiant numérique, différent du numéro de téléphone) ;
+   - le **WhatsApp Business Account ID**.
+
+## 4. Modèle d'authentification `menagere_pro_otp` (français et anglais)
+
+Allez dans WhatsApp Manager (https://business.facebook.com/wa/manage/message-templates/), puis **Créer un modèle**.
+
+1. Catégorie : **Authentification**. Nom : `menagere_pro_otp`. Langues : **Français** (`fr`) et **Anglais** (`en`, et non « English (US) »).
+2. Livraison du code : **Copier le code**.
+3. Contenu : cochez **Ajouter une mention de sécurité** (« ne partagez pas ce code ») et **Ajouter un délai d'expiration** de **5 minutes**.
+4. Texte du bouton : `Copier le code` en français, `Copy code` en anglais.
+5. Le texte du message est imposé par Meta, avec le code en `{{1}}`. Le serveur envoie le code dans le corps et dans le bouton.
+6. Envoyez pour validation. L'approbation prend généralement de quelques minutes à quelques heures. Les deux langues doivent être **Actives**.
+
+## 5. Variables à renseigner
+
+Dans Vercel, projet `menagere-pro-hq`, sous *Settings → Environment Variables* (Production), puis **redéployez**. En local, mettez les mêmes variables dans `pilotage/.env`, qui n'est jamais commité.
+
+| Variable | Valeur |
+|---|---|
+| `WHATSAPP_ACCESS_TOKEN` | jeton permanent de l'étape 3 (secret : marquez-le « Sensitive » dans Vercel) |
+| `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID du numéro dédié |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | WhatsApp Business Account ID |
+| `WHATSAPP_OTP_TEMPLATE_NAME` | `menagere_pro_otp` |
+| `WHATSAPP_API_VERSION` | facultatif, `v21.0` par défaut |
+| `OTP_TTL_MIN`, `OTP_MAX_TRIES`, `OTP_SENDS_PER_HOUR` | facultatifs : 5, 5, 5 |
+
+Testez ensuite avec votre propre numéro. `APP_KEY` est la clé du canal application, `MP_CONFIG.pilotage.appKey` :
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "https://menagere-pro-hq.vercel.app/api/otp/send" -Headers @{ "X-App-Key" = "<APP_KEY>" } -ContentType "application/json" -Body '{"phone":"<VOTRE_NUMERO>","lang":"fr"}'
+```
+
+Le code doit arriver sur WhatsApp. En cas d'erreur 502, le code d'erreur de Meta figure dans les journaux Vercel (`[otp] WhatsApp a refusé l'envoi …`). Le code 132001 signale un modèle ou une langue introuvable. Le code 131030 signale un destinataire non autorisé : sur le numéro de test, seuls 5 destinataires vérifiés peuvent recevoir des messages.
+
+## 6. Activer l'envoi dans l'app et l'APK
+
+Dans `menagere-pro/js/config.js`, section `otp` :
+
+```js
+sendUrl: 'https://menagere-pro-hq.vercel.app/api/otp/send',
+verifyUrl: 'https://menagere-pro-hq.vercel.app/api/otp/verify',
+```
+
+Publiez ensuite le site, puis reconstruisez l'APK pour qu'il embarque cette configuration. Tant que ces URL sont vides, l'inscription garde le code de démonstration affiché à l'écran.

@@ -10,7 +10,8 @@
      Boutiquier  boutique + photo → articles (photo, nom, prix) → récap → dossier soumis
      Préparateur informations → pièces → récap → dossier à l'étude
      Livreur     informations → vidéo de la moto + documents → récap → dossier soumis
-   OTP : MP_CONFIG.otp.sendUrl / verifyUrl si configurés (POST JSON), sinon code de démonstration affiché à l'écran. */
+   OTP : MP_CONFIG.otp.sendUrl / verifyUrl si configurés (POST JSON + X-App-Key, code envoyé par WhatsApp via le HQ),
+   sinon code de démonstration affiché à l'écran. */
 (function () {
   const MP = window.MP;
   const reduce = () => !!(MP.motion && MP.motion.reduce);
@@ -39,7 +40,7 @@
     livreur: { title: 'Inscription Livreur', lead: 'Filme ta moto et envoie tes papiers.', steps: ['infos', 'moto', 'kyc', 'recap'] },
   };
   const VILLES = ['Abidjan', 'Bouaké', 'Yamoussoukro', 'San-Pédro', 'Daloa', 'Korhogo', 'Man', 'Grand-Bassam', 'Gagnoa', 'Abengourou', 'Autre ville'];
-  const STEP_NAMES = { identite: 'Toi', otp: 'Code SMS', confirmer: 'Profil', entreprise: 'Entreprise', documents: 'Documents', recap: 'Envoi', boutique: 'Boutique', articles: 'Articles', infos: 'Informations', pieces: 'Pièces', moto: 'Moto', kyc: 'Identité' };
+  const STEP_NAMES = { identite: 'Toi', otp: 'Code', confirmer: 'Profil', entreprise: 'Entreprise', documents: 'Documents', recap: 'Envoi', boutique: 'Boutique', articles: 'Articles', infos: 'Informations', pieces: 'Pièces', moto: 'Moto', kyc: 'Identité' };
 
   let S = null; // état courant : { id, step, data, files, otp, root }
 
@@ -139,7 +140,7 @@
       ${input('email', 'E-mail', { type: 'email', ac: 'email', optional: true, ph: 'awa@exemple.ci' })}
       ${select('ville', 'Ville', VILLES)}
       ${input('tel', 'Numéro de téléphone', { type: 'tel', mode: 'numeric', ac: 'tel-national', prefix: '+225', ph: '07 12 34 56 78' })}
-      <p class="ins-note ok">Pas de mot de passe : tu reçois un code par SMS sur ce numéro, c’est tout.</p>`,
+      <p class="ins-note ok">Pas de mot de passe : tu reçois un code par ${otpCanal()} sur ce numéro, c’est tout.</p>`,
     otp: () => `<h2 class="ins-h">Entre le code reçu</h2>
       <p class="ins-p">Code à 6 chiffres envoyé au <b>+225 ${esc(fmtTel(S.data.tel))}</b>. <button type="button" class="ins-link" data-go-step="0">Modifier</button></p>
       <div class="ins-otp" role="group" aria-label="Code à 6 chiffres">${[0, 1, 2, 3, 4, 5].map((i) => `<input class="ins-otp-d" inputmode="numeric" autocomplete="${i ? 'off' : 'one-time-code'}" maxlength="1" aria-label="Chiffre ${i + 1}" style="--i:${i}">`).join('')}</div>
@@ -288,7 +289,7 @@
       if (S.id === 'grossiste' || S.id === 'boutiquier') need('fonds', 'Choisis une réponse');
       if (!d.consentKyc) e.consentKyc = 'Coche la case pour continuer';
     }
-    if (step === 'otp' && !d.otpOk) e.otp = 'Entre le code reçu par SMS';
+    if (step === 'otp' && !d.otpOk) e.otp = 'Entre le code reçu par ' + otpCanal();
     if (step === 'recap' && !d.atteste) e.atteste = 'Coche la case pour envoyer ton dossier';
     // consentement actif aux CGU et à la confidentialité (case non pré-cochée), à l'étape finale de chaque parcours
     if ((step === 'otp' || step === 'recap') && !d.consentCgu) e.consentCgu = 'Coche la case pour accepter les conditions et créer ton compte';
@@ -310,12 +311,22 @@
 
   /* ---------- OTP ---------- */
   const otpCfg = () => (window.MP_CONFIG && window.MP_CONFIG.otp) || {};
+  // service réel : code envoyé par WhatsApp (HQ, /api/otp/…) ; sans URL : démonstration
+  function otpCanal() { return otpCfg().sendUrl ? 'WhatsApp' : 'SMS'; }
+  // en-têtes du HQ : clé du canal application, la même que js/sync.js (« dev-app-key » en local, sinon pilotage.appKey)
+  const otpHeaders = () => ({ 'Content-Type': 'application/json', 'X-App-Key': (MP.sync && MP.sync.key) || (window.MP_CONFIG && window.MP_CONFIG.pilotage && window.MP_CONFIG.pilotage.appKey) || '' });
+  const otpPhone = () => '+225' + String(S.data.tel).replace(/\D/g, '');
   async function sendOtp() {
     const c = otpCfg();
     S.otp = { code: null, tries: 0, at: Date.now() };
     if (c.sendUrl) {
-      try { await fetch(c.sendUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: '+225' + String(S.data.tel).replace(/\D/g, '') }) }); }
-      catch (err) { console.warn('[otp] envoi', err); }
+      const err = S.root.querySelector('.ins-otp-err');
+      let msg = '';
+      try {
+        const r = await fetch(c.sendUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ phone: otpPhone(), lang: (document.documentElement.lang || 'fr').slice(0, 2) }) });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); msg = (j.error ? j.error.charAt(0).toUpperCase() + j.error.slice(1) : 'Envoi du code impossible') + '.'; }
+      } catch (e) { console.warn('[otp] envoi', e); msg = 'Pas de connexion : le code n’a pas pu être envoyé. Réessaie.'; }
+      if (err) err.textContent = msg;
     } else S.otp.code = String(Math.floor(100000 + Math.random() * 900000));
     const demo = S.root.querySelector('.ins-demo');
     if (demo && S.otp.code) { demo.hidden = false; demo.innerHTML = `Démo : aucun SMS n’est envoyé. Ton code est <b>${S.otp.code.replace(/(\d{3})/, '$1 ')}</b>.`; demo.classList.remove('in'); void demo.offsetWidth; demo.classList.add('in'); }
@@ -328,8 +339,11 @@
   async function checkOtp(code) {
     const c = otpCfg();
     if (c.verifyUrl) {
-      try { const r = await fetch(c.verifyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: '+225' + String(S.data.tel).replace(/\D/g, ''), code }) }); return r.ok; }
-      catch (_) { return false; }
+      try {
+        const r = await fetch(c.verifyUrl, { method: 'POST', headers: otpHeaders(), body: JSON.stringify({ phone: otpPhone(), code }) });
+        if (r.status === 410 || r.status === 429) S.otp.tries = 4; // code expiré ou essais épuisés côté serveur : « Trop d’essais »
+        return r.ok;
+      } catch (_) { return false; }
     }
     await wait(reduce() ? 0 : 350);
     return code === S.otp.code;

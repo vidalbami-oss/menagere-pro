@@ -389,3 +389,14 @@ CREATE TABLE IF NOT EXISTS security_hits (
 );
 CREATE INDEX IF NOT EXISTS security_hits_cle_at ON security_hits (cle, at);
 CREATE INDEX IF NOT EXISTS security_hits_at ON security_hits (at);
+
+-- Codes de vérification (OTP) envoyés par WhatsApp (backend/otp.js) : un code actif par numéro.
+-- cle = HMAC du numéro, code_hash = HMAC du code : ni numéro ni code en clair. Lignes expirées purgées par la maintenance.
+CREATE TABLE IF NOT EXISTS otp_codes (
+  cle        TEXT    PRIMARY KEY,
+  code_hash  TEXT    NOT NULL,
+  expire_at  BIGINT  NOT NULL,
+  essais     INTEGER NOT NULL DEFAULT 0,
+  envoye_at  BIGINT  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS otp_codes_expire ON otp_codes (expire_at);

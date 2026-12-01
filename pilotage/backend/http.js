@@ -17,6 +17,7 @@ const shield = require('./shield');
 const alerts = require('./alerts');
 const maintenance = require('./maintenance');
 const { later } = require('./bg');
+const otp = require('./otp');
 
 /* ---------- Configuration refusée en production (C1, M5) ---------- */
 function configErrors() {
@@ -138,6 +139,16 @@ async function api(req, res, url, ctx) {
     if (await shield.limited('up:' + ip, 60, 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes' });
     const r = await files.upload(req, url, ip, (motif) => alerts.report({ severite: 'avertissement', type: 'quota_televersement', ip, route: ctx.route, payload: motif, action: 'téléversement refusé' }), um[1] || null);
     if (r.code >= 400) req.resume();
+    return send(res, r.code, r.body);
+  }
+  // codes de vérification par WhatsApp (inscription et connexion) : POST { phone, lang } puis POST { phone, code }
+  if ((p === '/api/otp/send' || p === '/api/otp/verify') && m === 'POST') {
+    const g = await appGate(ctx, req.headers['x-app-key']); if (g) return send(res, g.code, { ok: false, error: g.error });
+    const envoi = p === '/api/otp/send';
+    // par IP, large : beaucoup de téléphones partagent l'adresse d'un opérateur mobile ; la limite fine est par numéro (otp.js)
+    if (await shield.limited((envoi ? 'otps:' : 'otpv:') + ip, envoi ? 30 : 90, 10 * 60e3, ctx)) return send(res, 429, { ok: false, error: 'trop de requêtes, réessaie plus tard' });
+    const b = await readJsonSafe(req, ctx, 4096);
+    const r = envoi ? await otp.send(b.phone, b.lang) : await otp.verify(b.phone, b.code);
     return send(res, r.code, r.body);
   }
   if (p === '/api/webhooks/app' && m === 'POST') {

@@ -133,5 +133,5 @@
     }
     return r.complete ? first.id : null;
   }
-  MP.sync = { enabled: true, base: BASE, emit, upload };
+  MP.sync = { enabled: true, base: BASE, key: KEY, emit, upload };
 })();

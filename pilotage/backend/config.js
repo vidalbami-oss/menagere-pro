@@ -79,6 +79,17 @@ module.exports = {
   SECURITY_ALERT_WEBHOOK_URL: env('SECURITY_ALERT_WEBHOOK_URL', ''),       // Slack, Discord ou webhook personnalisé
   SECURITY_ALERT_WEBHOOK_SECRET: env('SECURITY_ALERT_WEBHOOK_SECRET', ''), // facultatif : signe l'alerte (X-MP-Signature)
   SECURITY_ALERT_MIN: env('SECURITY_ALERT_MIN', 'avertissement'),         // gravité minimale envoyée au webhook
+  // codes de vérification (OTP) par WhatsApp Cloud API : voir backend/otp.js et OTP-WHATSAPP.md
+  WHATSAPP: {
+    ACCESS_TOKEN: env('WHATSAPP_ACCESS_TOKEN', ''),              // jeton permanent d'un utilisateur système (Meta Business)
+    PHONE_NUMBER_ID: env('WHATSAPP_PHONE_NUMBER_ID', ''),        // identifiant du numéro expéditeur (pas le numéro lui-même)
+    BUSINESS_ACCOUNT_ID: env('WHATSAPP_BUSINESS_ACCOUNT_ID', ''), // compte WhatsApp Business (WABA) : référence, modèles
+    OTP_TEMPLATE_NAME: env('WHATSAPP_OTP_TEMPLATE_NAME', ''),    // modèle de catégorie « Authentication » (fr et en)
+    API_VERSION: env('WHATSAPP_API_VERSION', 'v21.0'),
+  },
+  OTP_TTL_MIN: +env('OTP_TTL_MIN', 5),                     // validité d'un code (minutes)
+  OTP_MAX_TRIES: +env('OTP_MAX_TRIES', 5),                 // essais par code
+  OTP_SENDS_PER_HOUR: +env('OTP_SENDS_PER_HOUR', 5),       // codes envoyés au même numéro par heure
   // opérateurs
   TOKEN_TTL_H: +env('TOKEN_TTL_H', 12),
   ADMIN_EMAIL: env('ADMIN_EMAIL', 'admin@menagerepro.ci'),

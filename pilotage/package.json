@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "node server.js --dev",
     "start": "node server.js",
-    "test": "node tools/e2e.js",
+    "test": "node tools/otp-test.js && node tools/e2e.js",
     "vercel-build": "node tools/build-front.js"
   },
   "dependencies": {

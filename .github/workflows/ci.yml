@@ -78,6 +78,9 @@ jobs:
       - name: Dépendances du HQ
         working-directory: pilotage
         run: npm ci --no-audit --no-fund
+      - name: Codes OTP WhatsApp (génération, envoi simulé, vérification, plafonds)
+        working-directory: pilotage
+        run: node tools/otp-test.js
       - name: Parcours complet (événements, connexion, pièces, décisions, sondage, audit, bannissement)
         working-directory: pilotage
         run: node tools/e2e.js

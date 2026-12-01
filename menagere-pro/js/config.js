@@ -18,8 +18,10 @@ window.MP_CONFIG = {
   ocr: {
     endpoint: '',
   },
-  /* Codes de vérification par SMS (inscription). URLs vides = code de démonstration affiché à l'écran.
-     sendUrl : POST { phone }        verifyUrl : POST { phone, code } → 200 si le code est bon. */
+  /* Codes de vérification (inscription) envoyés par WhatsApp via le HQ (pilotage/backend/otp.js, pilotage/OTP-WHATSAPP.md).
+     URLs vides = code de démonstration affiché à l'écran. Une fois WhatsApp configuré sur le HQ (variables WHATSAPP_…) :
+       sendUrl: 'https://menagere-pro-hq.vercel.app/api/otp/send', verifyUrl: 'https://menagere-pro-hq.vercel.app/api/otp/verify'
+     sendUrl : POST { phone, lang }   verifyUrl : POST { phone, code } → 200 si le code est bon (en-tête X-App-Key = pilotage.appKey). */
   otp: {
     sendUrl: '',
     verifyUrl: '',
