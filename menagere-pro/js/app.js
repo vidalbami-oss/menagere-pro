@@ -153,13 +153,9 @@
   ];
   const entry = (r) => (MP.store.isRegistered(r) ? MP.spaces[r].start : MP.spaces[r].signup);
   const WHOLESALE =/^(states-)?(wholesal|supply|adjusted|receive|discrepancy|received)/;
-  const isMobileDevice = () => innerWidth < 900 || matchMedia('(display-mode: standalone)').matches;
 
   function rolePicker() {
     const cards = ROLES.map((r) => `<button class="card" data-role="${r.id}"><p class="card-title">${esc(r.name)}</p><p class="card-text">${esc(r.txt)}</p></button>`).join('');
-    const web = isMobileDevice()
-      ? `<p class="small center w100">Centre opérations : accessible uniquement sur le web.</p>`
-      : `<a class="btn secondary" data-role="operations">Centre opérations (web)</a>`;
     return `<div class="l-app">
       <header>${logo()}</header>
       <div class="scroll"><div class="parcours">
@@ -167,18 +163,10 @@
         <p class="p">Le quartier, au cœur de chaque livraison. Qui es-tu&nbsp;?</p>
         <img class="photo" style="height:134px" src="assets/img/visuels/BAN-01.jpg" alt="Panier de légumes du marché">
         ${cards}
-        ${web}
       </div></div>
     </div>`;
   }
 
-  function webOnly() {
-    return `<div class="l-app"><header>${logo()}</header><div class="scroll"><div class="parcours">
-      <h1 class="h1">Accès web uniquement</h1>
-      <p class="p">Le centre opérations s’utilise sur un ordinateur, depuis le navigateur. Ouvre cette adresse sur un écran large.</p>
-      <a class="btn" href="#/" data-switch-role>Choisir un autre profil</a>
-    </div></div></div>`;
-  }
 
   /* ---------------- Render ---------------- */
   function render() {
@@ -203,7 +191,6 @@
       if (spaceId === 'boutique' && WHOLESALE.test(screen || '') && !MP.store.isRegistered('boutique')) {
         location.replace('#/boutique/blocked'); return;
       }
-      if (spaceId === 'operations' && isMobileDevice()) { root.innerHTML = `<div class="stage" style="padding-top:16px"><div class="device">${webOnly()}</div></div>`; fit(); return; }
     }
     const list = MP.screens[spaceId] || {};
     const screenId = list[screen] ? screen : (list[space.start] ? space.start : Object.keys(list)[0]);

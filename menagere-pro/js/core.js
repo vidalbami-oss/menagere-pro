@@ -96,20 +96,5 @@
     ],
   });
 
-  /* ---------- 06 · Opérations — layout "desk" ---------- */
-  MP.space('operations', {
-    name: 'Opérations', eyebrow: '06 · PILOTER', layout: 'desk',
-    start: 'dashboard', signup: 'alerts',
-    sideLabel: 'CENTRE OPÉRATIONS', header: 'Ménagère Pro · Abidjan',
-    foot: ['Ménagère Pro · Opérations', 'Contrôle et assistance'],
-    nav: [
-      { id: 'dashboard', label: 'Vue des opérations', icon: I('operations', 'dashboard'), go: 'dashboard' },
-      { id: 'routes', label: 'Tournées', icon: I('operations', 'routes'), go: 'routes' },
-      { id: 'alerts', label: 'Alertes', icon: I('operations', 'alerts'), go: 'alerts' },
-      { id: 'orders', label: 'Commandes', icon: I('operations', 'orders'), go: 'orders' },
-      { id: 'districts', label: 'Quartiers', icon: I('operations', 'districts'), go: 'districts' },
-      { id: 'validation', label: 'Validation comptes', icon: I('operations', 'validation'), go: 'validation' },
-      { id: 'settings', label: 'Paramètres', icon: I('operations', 'settings'), go: 'settings' },
-    ],
-  });
+  /* Le centre opérations n'est plus dans l'application publique : il est dans HQ (pilotage), réservé à l'équipe. */
 })();

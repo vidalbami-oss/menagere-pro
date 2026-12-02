@@ -46,8 +46,6 @@
   const EVERY = 4200;
 
   function render() {
-    const web = innerWidth >= 900 && !matchMedia('(display-mode: standalone)').matches
-      ? `<a data-role="operations">Centre opérations (web)</a>` : '';
     return `<div class="pf">
       <section class="pf-ban" aria-roledescription="carrousel" aria-label="Messages Ménagère Pro" style="--every:${EVERY}ms">
         <div class="pf-ban-track" aria-live="off">${MSG.map((m, i) => `<button type="button" class="pf-ban-slide${i ? '' : ' on'}" data-msg="${i}" ${i ? 'aria-hidden="true" tabindex="-1"' : ''} ${m.pf ? `data-pf-go="${m.pf}"` : ''}>
@@ -72,7 +70,7 @@
           <img class="pf-img" src="${src(p)}" data-fb="${p.fb}" alt="${esc(p.alt)}" style="object-position:${p.pos}" decoding="async">
           <span class="pf-name">${esc(p.name)}</span></a>`).join('')}
       </main>
-      <footer class="pf-foot">${web}</footer>
+      
     </div>`;
   }
 
